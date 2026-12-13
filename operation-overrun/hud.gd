@@ -28,9 +28,9 @@ func _ready() -> void:
 	var top = MarginContainer.new()
 	root.add_child(top)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 22
-	top.offset_right = -22
-	top.offset_top = 18
+	top.offset_left = 18
+	top.offset_right = -18
+	top.offset_top = 10
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bar = VBoxContainer.new()
 	top.add_child(bar)
@@ -38,7 +38,7 @@ func _ready() -> void:
 	var header = HBoxContainer.new()
 	bar.add_child(header)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var brand = _label("OVERRUN   /   SECTOR 07     •     COASTAL HIGHWAY",16,MINT)
+	var brand = _label("OVERRUN  /  SECTOR 07",13,MINT)
 	header.add_child(brand)
 	var space = Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -58,13 +58,13 @@ func _ready() -> void:
 	boss_box = VBoxContainer.new()
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(boss_box)
-	var boss_title = _label("SIEGE WALKER",14,GOLD)
+	var boss_title = _label("SIEGE WALKER",12,GOLD)
 	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_box.add_child(boss_title)
 	boss = ProgressBar.new()
 	boss.max_value = 1.0
 	boss.show_percentage = false
-	boss.custom_minimum_size.y = 8
+	boss.custom_minimum_size.y = 4
 	boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss.add_theme_stylebox_override("background",_style(Color("26373d"),Color("26373d"),4))
 	boss.add_theme_stylebox_override("fill",_style(Color("e78065"),Color("e78065"),4))
@@ -75,8 +75,8 @@ func _ready() -> void:
 	notice_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	notice_label.offset_left = -500
 	notice_label.offset_right = 500
-	notice_label.offset_top = -100
-	notice_label.offset_bottom = -68
+	notice_label.offset_top = -74
+	notice_label.offset_bottom = -44
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice_label.add_theme_color_override("font_outline_color",Color("142629"))
 	notice_label.add_theme_constant_override("outline_size",7)
@@ -100,8 +100,8 @@ func _style(bg: Color,border: Color,radius: int) -> StyleBoxFlat:
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = 17
 	s.content_margin_right = 17
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
+	s.content_margin_top = 5
+	s.content_margin_bottom = 5
 	return s
 
 func _label(value: String,size: int,color: Color) -> Label:
@@ -131,14 +131,14 @@ func _stat(title: String,parent: HBoxContainer) -> Label:
 	var v = VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(v)
-	var tag = _label(title,12,MUTED)
+	var tag = _label(title,11,MUTED)
 	v.add_child(tag)
 	var accent = ColorRect.new()
 	accent.color = Color("527f7b")
 	accent.custom_minimum_size.y = 2
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(accent)
-	var l = _label("00",22,INK)
+	var l = _label("00",19,INK)
 	v.add_child(l)
 	return l
 

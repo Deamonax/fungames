@@ -78,11 +78,11 @@ jobs:
           test -s operation-overrun/assets/generated/vanguard_rig.glb
           test -s operation-overrun/assets/generated/hostile_rig.glb
       - name: Package complete editable project
-        run: zip -qr operation-overrun-v0.3.zip operation-overrun -x '*/.godot/*' '*.blend1'
+        run: zip -qr operation-overrun-v0.4.zip operation-overrun -x '*/.godot/*' '*.blend1'
       - uses: actions/upload-artifact@v4
         with:
-          name: operation-overrun-v0.3-source
-          path: operation-overrun-v0.3.zip
+          name: operation-overrun-v0.4-source
+          path: operation-overrun-v0.4.zip
       - name: Install Godot
         run: |
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
@@ -97,10 +97,17 @@ jobs:
           grep -q OVERRUN_SMOKE_OK asset-smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' asset-import.log asset-smoke.log; then exit 1; fi
   windows-build:
+    needs: blender-assets
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: operation-overrun-v0.4-source
+          path: generated-package
+      - name: Include validated Blender assets
+        run: unzip -oq generated-package/operation-overrun-v0.4.zip
       - name: Install Godot and export templates
         run: |
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip

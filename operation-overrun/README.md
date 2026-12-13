@@ -1,4 +1,4 @@
-# Operation Overrun | 0.3.0 — Preview and articulated asset pass
+# Operation Overrun | 0.4.0 — Preview and articulated asset pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -70,3 +70,7 @@ Squad cap is 48 for the initial prototype; increase only after profiling.
 ## Version 0.3
 
 Blender now generates editable rigid-part soldier models, with separate torso and left/right leg groups attached to the existing Godot animation pivots. These are articulated object meshes, not a fully skinned skeletal rig. The visual preview is deliberately independent of Blender installation, so it captures the fallback runtime when generated assets are absent. A separate asset job tests the generated models. A separate Windows export job packages an executable that can be launched without Godot. See Actions for actual build status and artifacts.
+
+## Version 0.4
+
+Adjusted the lighting after inspecting the actual v0.3 screenshot, added facade details, dark animated water, a ground aiming guide, a more compact HUD, enemy hit sparks, a more accessible first recruitment lane, and formation clamping so large squads do not stack at the road edges. The Windows job now includes the generated Blender assets after their validation succeeds. The latest visual capture should be reviewed before calling this art pass complete.

@@ -38,6 +38,7 @@ var capture_preview = false
 var captured = false
 var preview_dir = ""
 var step_counter = 0
+var aim_guide: MeshInstance3D
 var preview_stage = 0
 
 func _ready() -> void:
@@ -79,36 +80,36 @@ func _setup_world() -> void:
 	var environment = Environment.new()
 	var sky = Sky.new()
 	var sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("314b65")
-	sky_mat.sky_horizon_color = Color("cbb4a2")
-	sky_mat.ground_bottom_color = Color("253c43")
-	sky_mat.ground_horizon_color = Color("a99d88")
+	sky_mat.sky_top_color = Color("192f48")
+	sky_mat.sky_horizon_color = Color("9b7761")
+	sky_mat.ground_bottom_color = Color("17282e")
+	sky_mat.ground_horizon_color = Color("594e44")
 	sky.sky_material = sky_mat
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("b7d5e0")
-	environment.ambient_light_energy = 0.63
+	environment.ambient_light_color = Color("8da5b5")
+	environment.ambient_light_energy = 0.28
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("a3aeb0")
-	environment.fog_density = 0.007
+	environment.fog_light_color = Color("626e77")
+	environment.fog_density = 0.0035
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.adjustment_enabled = true
-	environment.adjustment_contrast = 1.12
-	environment.adjustment_saturation = 0.88
+	environment.adjustment_contrast = 1.18
+	environment.adjustment_saturation = 0.96
 	world_env.environment = environment
 	add_child(world_env)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28,-52,0)
 	sun.light_color = Color("ffe0b6")
-	sun.light_energy = 1.65
+	sun.light_energy = 0.72
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 55.0
 	add_child(sun)
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-25,130,0)
 	fill.light_color = Color("8ac4ed")
-	fill.light_energy = 0.28
+	fill.light_energy = 0.12
 	add_child(fill)
 	battlefield = Node3D.new()
 	add_child(battlefield)
@@ -119,12 +120,23 @@ func _setup_world() -> void:
 			moving_marks.append(mark)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,13.8,19.5)
-	camera.look_at(Vector3(0,0,-10))
-	camera.fov = 46.0
+	camera.position = Vector3(0,13.5,17.8)
+	camera.look_at(Vector3(0,0,-6.8))
+	camera.fov = 47.0
 	camera.current = true
 	dynamic = Node3D.new()
 	add_child(dynamic)
+	aim_guide = MeshInstance3D.new()
+	var guide_mesh = QuadMesh.new()
+	guide_mesh.size = Vector2(2.6,13.0)
+	aim_guide.mesh = guide_mesh
+	var guide_mat = ShaderMaterial.new()
+	guide_mat.shader = preload("res://aim_guide.gdshader")
+	aim_guide.material_override = guide_mat
+	add_child(aim_guide)
+	aim_guide.rotation.x = -PI/2
+	aim_guide.position = Vector3(0,0.038,-3.3)
+	aim_guide.hide()
 
 func start_game() -> void:
 	for child in dynamic.get_children():
@@ -136,8 +148,8 @@ func start_game() -> void:
 	effects.clear()
 	elapsed = 0.0
 	fire_clock = 0.1
-	enemy_clock = 0.4
-	crate_clock = 1.5
+	enemy_clock = 2.0
+	crate_clock = 0.8
 	lane_x = 0.0
 	target_x = 0.0
 	weapon_tier = 0
@@ -148,6 +160,7 @@ func start_game() -> void:
 	notice_clock = 0.0
 	shake = 0.0
 	status = "playing"
+	aim_guide.show()
 	_add_soldiers(1)
 	hud.show_game()
 	_notice("MOVE TO AIM  •  SHOOT SUPPLY CRATES")
@@ -195,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	if smoke_test:
 		target_x = sin(elapsed*0.8)*4.0
 	lane_x = move_toward(lane_x,target_x,delta*11.0)
+	aim_guide.position.x = lane_x
 	for mark in moving_marks:
 		mark.position.z += delta*4.4
 		if mark.position.z > 22:
@@ -247,7 +261,9 @@ func _formation(delta: float) -> void:
 		var row = floori(float(i) / float(cols))
 		var col = i % cols
 		var count = mini(cols,squad.size()-row*cols)
-		var dest = Vector3(clampf(lane_x+(col-(count-1)*0.5)*0.78,-6.5,6.5),0,3.8+row*0.78)
+		var width = (count-1)*0.82
+		var center = clampf(lane_x,-6.4+width*0.5,6.4-width*0.5)
+		var dest = Vector3(center+(col-(count-1)*0.5)*0.82,0,3.8+row*0.82)
 		soldier.position = soldier.position.lerp(dest,minf(1.0,delta*12.0))
 		var body = soldier.get_node("Body")
 		var cycle = elapsed*13.0+i*0.78
@@ -331,7 +347,7 @@ func _move_enemies(delta: float) -> void:
 
 func _spawn_crates() -> void:
 	for i in range(3):
-		var kind = (i+int(elapsed/9.0))%3
+		var kind = (i+2+int(elapsed/9.0))%3
 		var n = art.crate(dynamic,kind)
 		n.position = Vector3(-4.7+i*4.7,0,-25.0)
 		var need = [48.0,78.0,64.0][kind]+elapsed*0.22
@@ -410,6 +426,8 @@ func _fire() -> void:
 		var d = g.data
 		var power = [8.0,12.0,17.0,25.0][weapon_tier]*damage_boost*g.hits
 		d.hp -= power
+		if not g.crate and d.hp>0:
+			_burst(d.node.position+Vector3.UP*0.92,"ffc180",2)
 		if g.crate:
 			if d.kind==0:
 				d.value = mini(18,-2+int((d.max_hp-d.hp)/7.0))
@@ -503,6 +521,7 @@ func _update_hud() -> void:
 
 func _end(_won: bool) -> void:
 	status = "ended"
+	aim_guide.hide()
 	best = maxi(best,score)
 	var file = FileAccess.open("user://overrun.save",FileAccess.WRITE)
 	if file:

@@ -110,6 +110,10 @@ func world(parent: Node3D) -> void:
 			box(parent,Vector3(x,-1.6,z),Vector3(8.0,0.9,18.0),"657170")
 			for j in range(2):
 				_container(parent,Vector3(x+j*1.1,-0.75,z+j*4.5),["83594c","54686b","8c8264"][(i+j)%3])
+	# Buildings receive modular facade details and warm lit windows.
+	for side in [-1,1]:
+		for i in range(6):
+			_facade(parent,Vector3(side*(18+i%2*6),0,-20-i*10),i)
 	# Broken gantry beyond the combat area.
 	for x in [-7.8,7.8]:
 		box(parent,Vector3(x,3.3,-32),Vector3(0.30,6.6,0.44),"43565b",0.5)
@@ -210,3 +214,24 @@ func _swap_visuals(target: Node3D, source: Node3D) -> void:
 	for child in source.get_children():
 		if child is Node3D:
 			target.add_child(child.duplicate())
+
+func _facade(parent: Node3D,at: Vector3,index: int) -> void:
+	var r = Node3D.new()
+	parent.add_child(r)
+	r.position = at
+	var height = 8.0+float(index%3)*3.3
+	var width = 4.8+float(index%2)*1.5
+	box(r,Vector3(0,height*0.5-1.0,0),Vector3(width,height,5.2),"38464e")
+	box(r,Vector3(0,height-0.8,0),Vector3(width+0.22,0.38,5.4),"56646a")
+	for floor_index in range(1,int(height/1.5)):
+		var y = float(floor_index)*1.5-0.6
+		box(r,Vector3(0,y-0.55,2.63),Vector3(width,0.11,0.12),"657179")
+		for col in range(3):
+			var x = (col-1)*width/3.3
+			var light = (floor_index+col+index)%7==0
+			box(r,Vector3(x,y,2.64),Vector3(width*0.21,0.79,0.08),"b08b51" if light else "1b303a",0.15,0.25 if light else 0.0)
+		for side in [-1,1]:
+			box(r,Vector3(side*(width*0.5+0.015),y,0),Vector3(0.06,0.82,3.7),"233840",0.15)
+	for x in [-width*0.5,width*0.5]:
+		box(r,Vector3(x,height*0.5-1,2.65),Vector3(0.14,height,0.14),"77817d")
+	box(r,Vector3(0,height-0.25,0.4),Vector3(1.7,0.7,1.8),"283d43")
