@@ -2,6 +2,8 @@ extends CanvasLayer
 
 signal start_requested
 signal pause_requested
+signal difficulty_requested(value: int)
+signal upgrade_requested(index: int)
 
 const INK = Color("e6f4f1")
 const MUTED = Color("9bb4b9")
@@ -58,7 +60,7 @@ func _ready() -> void:
 	boss_box = VBoxContainer.new()
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(boss_box)
-	var boss_title = _label("SIEGE WALKER",12,GOLD)
+	var boss_title = _label("COLOSSAL THREAT",12,GOLD)
 	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_box.add_child(boss_title)
 	boss = ProgressBar.new()
@@ -176,10 +178,14 @@ func _panel(kicker: String,title: String,description: String) -> void:
 func show_menu(best: int) -> void:
 	stats.hide()
 	pause_button.hide()
-	_panel("F U N G A M E S   /   0 1","OPERATION OVERRUN","COASTAL HIGHWAY\nOne soldier. Build an army. Survive the assault.\n\nBEST SCORE   %06d" % best)
-	var b = _button("DEPLOY SQUAD")
-	stack.add_child(b)
-	b.pressed.connect(func(): start_requested.emit())
+	_panel("F U N G A M E S   /   0 1","OPERATION OVERRUN","ALIEN INVASION / SELECT DIFFICULTY\nBuild your squad. Adapt your arsenal. Dodge monster attacks.\n\nBEST SCORE   %06d" % best)
+	var modes = HBoxContainer.new()
+	modes.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_child(modes)
+	for i in range(4):
+		var b = _button(["RECRUIT","VETERAN","NIGHTMARE","APOCALYPSE"][i])
+		modes.add_child(b)
+		b.pressed.connect(func(): difficulty_requested.emit(i))
 
 func show_game() -> void:
 	_clear_overlay()
@@ -216,3 +222,12 @@ func update_stats(count: int,weapon: String,damage: float,kills: int,score: int,
 	time_label.text = "%02d:%02d" % [int(time)/60,int(time)%60]
 	boss_box.visible = boss_hp >= 0.0
 	boss.value = maxf(0.0,boss_hp)
+
+func show_choices(choices: Array[Dictionary]) -> void:
+	_panel("FIELD REQUISITION","CHOOSE YOUR UPGRADE","Combat paused. Choose one upgrade to continue.")
+	for i in range(choices.size()):
+		var c = choices[i]
+		var b = _button(str(c.name)+"  /  "+str(c.desc))
+		b.custom_minimum_size.y = 42
+		stack.add_child(b)
+		b.pressed.connect(func(): upgrade_requested.emit(i))

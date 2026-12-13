@@ -1,4 +1,4 @@
-# Operation Overrun | 0.4.0 — Preview and articulated asset pass
+# Operation Overrun | 0.5.0 — Preview and articulated asset pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -74,3 +74,9 @@ Blender now generates editable rigid-part soldier models, with separate torso an
 ## Version 0.4
 
 Adjusted the lighting after inspecting the actual v0.3 screenshot, added facade details, dark animated water, a ground aiming guide, a more compact HUD, enemy hit sparks, a more accessible first recruitment lane, and formation clamping so large squads do not stack at the road edges. The Windows job now includes the generated Blender assets after their validation succeeds. The latest visual capture should be reviewed before calling this art pass complete.
+
+## Version 0.5 — Alien Invasion
+
+Select Recruit, Veteran, Nightmare or Apocalypse. Steer with A/D, arrow keys or drag. Auto-fire is unchanged. Arsenal crates and timed field requisitions offer choices that pause combat. Eight selectable weapon families include scatter, rocket area damage, burning, chain arcs, piercing and slowing. Red ground markers warn of imminent attacks; move out of the radius. Eight original creature silhouettes plus the siege machine, recurring bosses, armor resistance and increasing enemy pressure. Recruitment and damage stacking now have diminishing returns. Weapon selection currently applies to the whole squad. Monster models are articulated procedural meshes, not fully skinned Blender models. Visuals, difficulty and end-to-end progression require playtesting.
+
+Combat QA: `godot --headless --path . -- --combat-test` tests large-squad casualties, recruitment scaling, weapon switching, enemy creation, freezing, and damage limits. Smoke tests alone are not proof of game balance.

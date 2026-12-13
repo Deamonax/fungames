@@ -1,8 +1,9 @@
 extends Node3D
 
-const Art = preload("res://cinematic_art.gd")
+const Art = preload("res://invasion_art.gd")
+const Rules = preload("res://invasion_rules.gd")
 const HUD = preload("res://hud.gd")
-const WEAPONS = ["MK-1 CARBINE","VANGUARD RIFLE","TWIN ROTARY","ARC CANNON"]
+const WEAPONS = Rules.WEAPONS
 const MAX_SQUAD = 48
 
 var art = Art.new()
@@ -40,10 +41,21 @@ var preview_dir = ""
 var step_counter = 0
 var aim_guide: MeshInstance3D
 var preview_stage = 0
+var hazards: Array[Dictionary] = []
+var next_boss = 70.0
+var next_choice = 22.0
+var difficulty = 1
+var armor_level = 0
+var damage_level = 0
+var cadence_level = 0
+var pending_choices: Array[int] = []
+var boss_count = 0
+var combat_test = false
 
 func _ready() -> void:
 	rng.randomize()
 	smoke_test = "--smoke-test" in OS.get_cmdline_user_args()
+	combat_test = "--combat-test" in OS.get_cmdline_user_args()
 	capture_preview = "--capture-preview" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preview-dir="):
@@ -55,21 +67,27 @@ func _ready() -> void:
 	add_child(hud)
 	hud.start_requested.connect(start_game)
 	hud.pause_requested.connect(toggle_pause)
+	hud.difficulty_requested.connect(_set_difficulty)
+	hud.upgrade_requested.connect(_choose_upgrade)
 	hud.show_menu(best)
-	if smoke_test or capture_preview:
+	if smoke_test or capture_preview or combat_test:
 		start_game()
+	if combat_test:
+		_run_combat_test()
+		return
 	if capture_preview:
 		rng.seed = 707
 		_add_soldiers(9)
-		weapon_tier = 1
+		weapon_tier = 5
 		for soldier in squad:
 			art.equip(soldier.get_node("Body/Weapon"),weapon_tier)
 		_spawn_crates()
 		for crate in crates:
 			crate.node.position.z = -9.0
 		for i in range(10):
-			_spawn_enemy(-5.0+float(i%5)*2.5,-13.0-float(i/5)*3.5,1 if i%4==0 else 0)
-		_spawn_enemy(0.0,-24.0,2)
+			_spawn_enemy(-5.0+float(i%5)*2.5,-13.0-float(i/5)*3.5,[0,1,3,4,5,6,7,0,3,4][i])
+		_spawn_enemy(0.0,-20.0,8)
+		_add_hazard(-3.8,4.0,1.8,2.0,0.28)
 		boss_spawned = true
 		enemy_clock = 4.0
 		crate_clock = 4.0
@@ -146,6 +164,14 @@ func start_game() -> void:
 	enemies.clear()
 	crates.clear()
 	effects.clear()
+	hazards.clear()
+	pending_choices.clear()
+	next_boss = 70.0
+	next_choice = 22.0
+	boss_count = 0
+	armor_level = 0
+	damage_level = 0
+	cadence_level = 0
 	elapsed = 0.0
 	fire_clock = 0.1
 	enemy_clock = 2.0
@@ -217,16 +243,24 @@ func _physics_process(delta: float) -> void:
 	enemy_clock -= delta
 	if enemy_clock <= 0.0:
 		_spawn_wave()
-		enemy_clock = maxf(0.7,2.3-elapsed*0.012)
+		enemy_clock = maxf(0.52,2.6-elapsed*0.014-float(difficulty)*0.20)
 	crate_clock -= delta
 	if crate_clock <= 0.0:
 		_spawn_crates()
-		crate_clock = 9.0
-	if elapsed >= 75.0 and not boss_spawned:
-		boss_spawned = true
-		_spawn_enemy(0.0,-29.0,2)
-		_notice("WARNING  •  SIEGE WALKER INBOUND")
+		crate_clock = 10.0
+	if elapsed >= next_boss:
+		var boss_kind = 8 if boss_count%2==0 else 2
+		boss_count += 1
+		next_boss += 95.0
+		_spawn_enemy(0.0,-27.0,boss_kind)
+		_notice("BOSS INBOUND / "+Rules.ENEMIES[boss_kind].name)
+	if not smoke_test and not capture_preview and elapsed >= next_choice:
+		next_choice += 28.0
+		_offer_upgrade()
+		return
+
 	_move_enemies(delta)
+	_update_hazards(delta)
 	_move_crates(delta)
 	if squad.is_empty():
 		_end(false)
@@ -234,7 +268,7 @@ func _physics_process(delta: float) -> void:
 	fire_clock -= delta
 	if fire_clock <= 0:
 		_fire()
-		fire_clock = [0.24,0.18,0.13,0.10][weapon_tier]
+		fire_clock = float(WEAPONS[weapon_tier].interval)/(1.0+0.07*cadence_level)
 	_update_effects(delta)
 	shake = move_toward(shake,0.0,delta*1.6)
 	camera.position.x = lane_x*0.10 + sin(elapsed*61.0)*shake
@@ -287,23 +321,30 @@ func _lose_soldiers(amount: int) -> void:
 	shake = 0.12
 
 func _spawn_wave() -> void:
-	if enemies.size() >= 65:
+	if enemies.size() >= 78:
 		return
-	var count = mini(7,2+int(elapsed/15))
+	var count = mini(12,2+int(elapsed/15)+int(squad.size()/10)+difficulty)
 	var center = rng.randf_range(-4.8,4.8)
-	for i in range(count):
-		var x = clampf(center+(i-(count-1)*0.5)*1.15,-6.1,6.1)
-		_spawn_enemy(x,-31.0-rng.randf_range(0.0,4.0),1 if elapsed>19 and rng.randf()<0.23 else 0)
+	var available: Array[int] = [0,0,0,3]
+	if elapsed > 12: available.append_array([1,4])
+	if elapsed > 25: available.append_array([5,6])
+	if elapsed > 42: available.append_array([7,1,4,5])
+	if elapsed > 90: available.append_array([6,7,7,1])
+	for i in range(mini(count,78-enemies.size())):
+		var x = clampf(center+(i-(count-1)*0.5)*1.25,-6.1,6.1)
+		var kind = available[rng.randi_range(0,available.size()-1)]
+		_spawn_enemy(x,-31.0-rng.randf_range(0.0,5.0),kind)
 
 func _spawn_enemy(x: float, z: float, kind: int) -> void:
 	var n: Node3D
 	if kind == 2:
 		n = _make_boss()
 	else:
-		n = art.unit(dynamic,true,kind==1)
+		n = art.monster(dynamic,kind)
 	n.position = Vector3(x,0,z)
-	var hp = [28.0+elapsed*0.20,95.0+elapsed*0.6,2400.0][kind]
-	enemies.append({"node":n,"hp":hp,"max_hp":hp,"kind":kind,"speed":[3.3,2.4,1.3][kind]})
+	var def = Rules.ENEMIES[kind]
+	var hp = float(def.hp)*Rules.pressure(elapsed,squad.size(),difficulty)
+	enemies.append({"node":n,"hp":hp,"max_hp":hp,"kind":kind,"speed":float(def.speed),"attack":rng.randf_range(2.0,3.8),"slow":0.0,"burn":0.0,"phase":0,"summon":false})
 
 func _make_boss() -> Node3D:
 	var root = Node3D.new()
@@ -327,42 +368,74 @@ func _make_boss() -> Node3D:
 
 func _move_enemies(delta: float) -> void:
 	for i in range(enemies.size()-1,-1,-1):
+		if i >= enemies.size(): continue
 		var e = enemies[i]
 		var n: Node3D = e.node
-		n.position.z += delta*e.speed
-		n.position.x = move_toward(n.position.x,lane_x,delta*(0.6 if e.kind==2 else 1.1))
-		if e.kind != 2:
-			var body = n.get_node("Body")
-			var c = elapsed*11+n.position.x
-			body.get_node("LeftLeg").rotation.x = sin(c)*0.40
-			body.get_node("RightLeg").rotation.x = -sin(c)*0.40
-			body.position.y = absf(sin(c))*0.07
-		if n.position.z >= 3.2:
-			_lose_soldiers(8 if e.kind==2 else (2 if e.kind==1 else 1))
-			_burst(n.position+Vector3.UP,"f7ab67",12)
+		var kind = int(e.kind)
+		var def = Rules.ENEMIES[kind]
+		if e.burn > 0.0:
+			e.burn -= delta
+			e.hp -= delta*float(e.max_hp)*0.045
+			if e.hp <= 0.0:
+				_kill(e)
+				continue
+		e.slow = maxf(0.0,e.slow-delta)
+		var slowed = 0.45 if e.slow>0.0 else 1.0
+		var boss = kind==2 or kind==8
+		var ranged = kind==4 or kind==7 or boss
+		var stop = -9.0 if boss else -5.0
+		if not ranged or n.position.z<stop:
+			n.position.z += delta*e.speed*slowed*(1.0+minf(0.4,elapsed/450.0))
+		var chase = 0.85 if kind!=3 else 2.8
+		if kind==6: chase = 1.9
+		if not ranged:
+			n.position.x = move_toward(n.position.x,lane_x,delta*chase*slowed)
+		if kind!=2:
+			art.animate_monster(n,kind,elapsed+n.position.x,slowed)
+		if ranged and n.position.z > -22.0:
+			e.attack -= delta
+			if e.attack<=0:
+				var radius = 2.15 if kind==4 else 2.8
+				var damage = 0.30 if kind==4 else 0.40
+				if boss:
+					radius = 3.2 if e.hp<e.max_hp*0.5 else 2.5
+					damage = 0.48
+				_add_hazard(lane_x,5.0,radius,1.45 if boss else 1.8,damage)
+				if boss and e.hp<e.max_hp*0.5:
+					_add_hazard(clampf(lane_x+3.8,-5.7,5.7),4.3,1.6,2.1,0.33)
+				e.attack = (3.4 if boss else 4.7)/ (1.0+0.15*difficulty)
+		if kind==8 and not e.summon and e.hp<e.max_hp*0.5:
+			e.summon = true
+			_notice("HIVE QUEEN / BROOD RELEASE")
+			for j in range(6):
+				_spawn_enemy(clampf(n.position.x-4.0+j*1.6,-6.0,6.0),n.position.z+2.0,3)
+		if n.position.z >= 3.2 and not ranged:
+			var radius = float(def.radius)
+			_hit_squad(n.position.x,4.4,radius,float(def.hit))
+			_burst(n.position+Vector3.UP,"f7ab67",9)
 			n.queue_free()
 			enemies.remove_at(i)
-			if squad.is_empty():
-				return
+			if squad.is_empty(): return
 
 func _spawn_crates() -> void:
 	for i in range(3):
-		var kind = (i+2+int(elapsed/9.0))%3
+		var kind = (i+2+int(elapsed/10.0))%3
 		var n = art.crate(dynamic,kind)
 		n.position = Vector3(-4.7+i*4.7,0,-25.0)
-		var need = [48.0,78.0,64.0][kind]+elapsed*0.22
-		var c = {"node":n,"kind":kind,"hp":need,"max_hp":need,"value":-2}
+		var need = Rules.crate_hp(kind,elapsed,squad.size())
+		var cap = Rules.recruit_cap(squad.size())
+		var c = {"node":n,"kind":kind,"hp":need,"max_hp":need,"value":0,"cap":cap}
 		crates.append(c)
 		_crate_label(c)
 
 func _crate_label(c: Dictionary) -> void:
 	var label: Label3D = c.node.get_node("Counter")
 	if c.kind == 0:
-		label.text = "RECRUITS\n%+d" % int(c.value)
+		label.text = "RECRUITS\n+%d / %d" % [int(c.value),int(c.cap)]
 	elif c.kind == 1:
-		label.text = "WEAPON UP\n%d HP" % ceili(maxf(0.0,c.hp))
+		label.text = "ARSENAL\n%d HP" % ceili(maxf(0.0,c.hp))
 	else:
-		label.text = "DAMAGE +25%\n%d HP" % ceili(maxf(0.0,c.hp))
+		label.text = "FIREPOWER\n%d HP" % ceili(maxf(0.0,c.hp))
 
 func _move_crates(delta: float) -> void:
 	for i in range(crates.size()-1,-1,-1):
@@ -374,8 +447,7 @@ func _move_crates(delta: float) -> void:
 					_add_soldiers(c.value)
 					_notice("+%d RECRUITS" % c.value)
 					_play("upgrade")
-				elif c.value < 0:
-					_lose_soldiers(-c.value)
+
 			c.node.queue_free()
 			crates.remove_at(i)
 
@@ -385,15 +457,15 @@ func _pick_target(origin: Vector3) -> Dictionary:
 	for c in crates:
 		var n: Node3D = c.node
 		var dx = absf(n.position.x-origin.x)
-		if dx <= 2.4 and n.position.z<origin.z-0.8:
-			var cost = origin.z-n.position.z+dx*4.5-4.0
+		if dx <= 2.4 and n.position.z<origin.z-0.8 and origin.distance_to(n.position)<maxf(24.0,float(WEAPONS[weapon_tier].reach)):
+			var cost = origin.z-n.position.z+dx*5.0-1.0
 			if cost<distance:
 				distance = cost
 				best_target = {"data":c,"crate":true}
 	for e in enemies:
 		var n: Node3D = e.node
 		var dx = absf(n.position.x-origin.x)
-		if dx<4.2 and n.position.z<origin.z:
+		if dx<4.2 and n.position.z<origin.z and origin.distance_to(n.position)<float(WEAPONS[weapon_tier].reach):
 			var cost = origin.z-n.position.z+dx*3.8
 			if cost<distance:
 				distance = cost
@@ -401,82 +473,98 @@ func _pick_target(origin: Vector3) -> Dictionary:
 	return best_target
 
 func _fire() -> void:
-	if squad.is_empty():
-		return
+	if squad.is_empty(): return
 	var groups: Dictionary = {}
 	var shot_count = 0
+	var w = WEAPONS[weapon_tier]
 	for soldier in squad:
 		var origin = soldier.position+Vector3(0.15,0.98,-0.95)
 		var target = _pick_target(origin)
-		if target.is_empty():
-			continue
+		if target.is_empty(): continue
 		var d = target.data
 		var n: Node3D = d.node
 		var id = n.get_instance_id()
 		if not groups.has(id):
 			groups[id] = {"data":d,"crate":target.crate,"hits":0}
 		groups[id].hits += 1
-		if shot_count<14:
+		if shot_count<12:
 			_tracer(origin,n.position+Vector3.UP*(1.3 if target.crate else 0.95))
 			soldier.get_node("Body/Weapon").position.z = -0.36
 			shot_count += 1
-	if shot_count > 0:
-		_play("shot")
-	for g in groups.values():
-		var d = g.data
-		var power = [8.0,12.0,17.0,25.0][weapon_tier]*damage_boost*g.hits
-		d.hp -= power
-		if not g.crate and d.hp>0:
-			_burst(d.node.position+Vector3.UP*0.92,"ffc180",2)
-		if g.crate:
+	if shot_count > 0: _play("shot")
+	for group in groups.values():
+		var d = group.data
+		var power = float(w.damage)*damage_boost*group.hits*Rules.squad_efficiency(squad.size())
+		if group.crate:
+			if not crates.has(d): continue
+			d.hp -= power
 			if d.kind==0:
-				d.value = mini(18,-2+int((d.max_hp-d.hp)/7.0))
+				d.value = mini(d.cap,floori((1.0-maxf(0.0,d.hp)/d.max_hp)*d.cap))
 				_crate_label(d)
-				if d.value>=18:
-					_reward(d)
-			elif d.hp<=0:
-				_reward(d)
-			else:
-				_crate_label(d)
-		elif d.hp<=0:
-			_kill(d)
+				if d.hp<=0: _reward(d)
+			elif d.hp<=0: _reward(d)
+			else: _crate_label(d)
+		else:
+			if not enemies.has(d): continue
+			var pos: Vector3 = d.node.position
+			_hit_enemy(d,power,weapon_tier)
+			if float(w.area)>0:
+				for e in enemies.duplicate():
+					if e!=d and e.node.position.distance_to(pos)<float(w.area):
+						_hit_enemy(e,power*float(w.splash),weapon_tier)
+				_burst(pos+Vector3.UP,w.color,7)
+			if weapon_tier==5:
+				var chained = 0
+				for e in enemies.duplicate():
+					if e!=d and e.node.position.distance_to(pos)<5.0 and chained<3:
+						_tracer(pos+Vector3.UP,e.node.position+Vector3.UP)
+						_hit_enemy(e,power*0.55,weapon_tier)
+						chained += 1
+			if weapon_tier==6:
+				for e in enemies.duplicate():
+					if e!=d and absf(e.node.position.x-pos.x)<0.95 and e.node.position.z<pos.z:
+						_hit_enemy(e,power*0.55,weapon_tier)
+
+func _hit_enemy(e: Dictionary,power: float,weapon: int) -> void:
+	if not enemies.has(e): return
+	e.hp -= power*Rules.resistance(e.kind,weapon)
+	if weapon==4: e.burn = 3.0
+	if weapon==7: e.slow = 2.2
+	if e.hp<=0:
+		_kill(e)
 
 func _reward(c: Dictionary) -> void:
-	if not crates.has(c):
-		return
+	if not crates.has(c): return
 	var n: Node3D = c.node
 	_burst(n.position+Vector3.UP,"92e5c6",14)
 	if c.kind==0:
 		_add_soldiers(c.value)
 		_notice("+%d RECRUITS" % c.value)
 	elif c.kind==1:
-		if weapon_tier<3:
-			weapon_tier += 1
-			for s in squad:
-				art.equip(s.get_node("Body/Weapon"),weapon_tier)
-			_notice("WEAPON UNLOCKED  •  "+WEAPONS[weapon_tier])
+		if status=="playing" and not smoke_test and not capture_preview and not combat_test:
+			_offer_upgrade(true)
 		else:
-			damage_boost += 0.25
-			_notice("MAX WEAPON  •  DAMAGE +25%")
+			_set_weapon((weapon_tier+1)%WEAPONS.size())
 	else:
-		damage_boost += 0.25
-		_notice("FIREPOWER INCREASED  •  +25%")
+		_damage_upgrade()
+		_notice("FIREPOWER IMPROVED")
 	score += 150
 	_play("upgrade")
 	crates.erase(c)
 	n.queue_free()
 
 func _kill(e: Dictionary) -> void:
-	if not enemies.has(e):
-		return
+	if not enemies.has(e): return
 	var n: Node3D = e.node
-	_burst(n.position+Vector3.UP,"f4ad76",12 if e.kind==2 else 5)
+	var is_boss = e.kind==2 or e.kind==8
+	_burst(n.position+Vector3.UP,"f4ad76",16 if is_boss else 5)
 	kills += 1
-	score += [50,120,1500][e.kind]
+	score += int(Rules.ENEMIES[e.kind].score)
 	enemies.erase(e)
 	n.queue_free()
-	if e.kind==2:
-		_notice("SIEGE WALKER DESTROYED  •  ENDLESS MODE")
+	if is_boss:
+		_notice("BOSS DESTROYED / REINFORCEMENTS")
+		_add_soldiers(3)
 		_play("upgrade")
 		shake = 0.22
 
@@ -484,7 +572,7 @@ func _tracer(a: Vector3,b: Vector3) -> void:
 	var length = a.distance_to(b)
 	if length<0.05:
 		return
-	var n = art.box(dynamic,(a+b)*0.5,Vector3(0.045,0.045,length),"ffdc98" if weapon_tier<3 else "7cddff",0,2.4)
+	var n = art.box(dynamic,(a+b)*0.5,Vector3(0.075 if weapon_tier==6 else 0.045,0.075 if weapon_tier==6 else 0.045,length),WEAPONS[weapon_tier].color,0,2.4)
 	n.look_at(b)
 	effects.append({"node":n,"life":0.065,"vel":Vector3.ZERO,"spark":false})
 	var flash = art.sphere(dynamic,a,Vector3(0.19,0.19,0.32),"ffcc79")
@@ -515,9 +603,9 @@ func _notice(message: String) -> void:
 func _update_hud() -> void:
 	var boss_hp = -1.0
 	for e in enemies:
-		if e.kind==2:
+		if e.kind==2 or e.kind==8:
 			boss_hp = e.hp/e.max_hp
-	hud.update_stats(squad.size(),WEAPONS[weapon_tier],damage_boost,kills,score,elapsed,boss_hp)
+	hud.update_stats(squad.size(),WEAPONS[weapon_tier].name,damage_boost,kills,score,elapsed,boss_hp)
 
 func _end(_won: bool) -> void:
 	status = "ended"
@@ -577,3 +665,105 @@ func _capture_frame() -> void:
 	if result != OK:
 		push_error("Could not save preview: %s" % result)
 	get_tree().quit(0 if result == OK else 1)
+
+func _set_difficulty(value: int) -> void:
+	difficulty = clampi(value,0,3)
+	start_game()
+
+func _set_weapon(id: int) -> void:
+	weapon_tier = clampi(id,0,WEAPONS.size()-1)
+	for s in squad:
+		art.equip(s.get_node("Body/Weapon"),weapon_tier)
+	_notice(WEAPONS[weapon_tier].name)
+
+func _damage_upgrade() -> void:
+	damage_level += 1
+	damage_boost = 1.0+0.65*(1.0-exp(-float(damage_level)*0.18))
+
+func _offer_upgrade(arsenal: bool = false) -> void:
+	if status!="playing": return
+	status = "choosing"
+	var pool: Array[int] = []
+	for i in range(WEAPONS.size()):
+		if i!=weapon_tier: pool.append(i)
+	pool.shuffle()
+	pending_choices = [pool[0],pool[1],pool[2]] if arsenal else [pool[0],8+rng.randi_range(0,1),10+rng.randi_range(0,1)]
+	var choices: Array[Dictionary] = []
+	for id in pending_choices:
+		choices.append(Rules.upgrade_info(id))
+	hud.show_choices(choices)
+
+func _choose_upgrade(index: int) -> void:
+	if status!="choosing" or index<0 or index>=pending_choices.size(): return
+	var id = pending_choices[index]
+	if id<WEAPONS.size(): _set_weapon(id)
+	elif id==8: _add_soldiers(Rules.recruit_cap(squad.size()))
+	elif id==9: _damage_upgrade()
+	elif id==10: armor_level = mini(5,armor_level+1)
+	elif id==11: cadence_level = mini(6,cadence_level+1)
+	pending_choices.clear()
+	status = "playing"
+	hud.show_game()
+	_play("upgrade")
+
+func _add_hazard(x: float,z: float,radius: float,delay: float,damage: float) -> void:
+	if hazards.size()>=8: return
+	var marker = art.danger_zone(dynamic,Vector3(x,0.07,z),radius)
+	hazards.append({"node":marker,"x":x,"z":z,"radius":radius,"life":delay,"duration":delay,"damage":damage})
+	_notice("DODGE THE RED ZONES")
+
+func _update_hazards(delta: float) -> void:
+	for i in range(hazards.size()-1,-1,-1):
+		var h = hazards[i]
+		h.life -= delta
+		var progress = 1.0-clampf(h.life/h.duration,0,1)
+		h.node.get_node("Fill").scale = Vector3(progress,1,progress)
+		if h.life<=0:
+			_hit_squad(h.x,h.z,h.radius,h.damage)
+			_burst(Vector3(h.x,0.6,h.z),"ff7850",18)
+			h.node.queue_free()
+			hazards.remove_at(i)
+
+func _hit_squad(x: float,z: float,radius: float,fraction: float) -> void:
+	var hit: Array[Node3D] = []
+	for s in squad:
+		if Vector2(s.position.x-x,s.position.z-z).length()<=radius:
+			hit.append(s)
+	if hit.is_empty(): return
+	var amount = maxi(1,ceili(hit.size()*fraction*(1.0-0.08*armor_level)*Rules.DIFFICULTY[difficulty]))
+	for i in range(mini(amount,hit.size())):
+		var s = hit[i]
+		squad.erase(s)
+		_burst(s.position+Vector3.UP*0.5,"e99072",4)
+		s.queue_free()
+	shake = 0.17
+
+func _run_combat_test() -> void:
+	# Deterministic system tests use real nodes and combat functions.
+	var errors: Array[String] = []
+	_add_soldiers(23)
+	_formation(1.0)
+	var before = squad.size()
+	_hit_squad(0,5.0,4.5,0.4)
+	if squad.size()>=before: errors.append("Area attack failed to hurt large squad")
+	if Rules.recruit_cap(40)>=Rules.recruit_cap(1): errors.append("Recruitment cost failed")
+	if Rules.squad_efficiency(48)>=Rules.squad_efficiency(1): errors.append("Diminishing firepower failed")
+	for i in range(WEAPONS.size()):
+		_set_weapon(i)
+		if i!=weapon_tier: errors.append("Weapon selection failed")
+	for k in range(Rules.ENEMIES.size()):
+		_spawn_enemy(0,-12.0-k,k)
+	if enemies.size()!=Rules.ENEMIES.size(): errors.append("Monster spawn failed")
+	var target = enemies[1]
+	var hp = target.hp
+	_hit_enemy(target,10.0,7)
+	if target.hp>=hp or target.slow<=0.0: errors.append("Cryo effect failed")
+	var original = damage_boost
+	for i in range(40): _damage_upgrade()
+	if damage_boost<=original or damage_boost>=1.66: errors.append("Damage cap failed")
+	if errors.is_empty():
+		print("OVERRUN_COMBAT_OK")
+		get_tree().quit(0)
+	else:
+		push_error(str(errors))
+		get_tree().quit(1)
