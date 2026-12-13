@@ -1,6 +1,6 @@
 extends Node3D
 
-const Art = preload("res://art.gd")
+const Art = preload("res://cinematic_art.gd")
 const HUD = preload("res://hud.gd")
 const WEAPONS = ["MK-1 CARBINE","VANGUARD RIFLE","TWIN ROTARY","ARC CANNON"]
 const MAX_SQUAD = 48
@@ -34,10 +34,18 @@ var smoke_test = false
 var audio: Dictionary = {}
 var notice_clock = 0.0
 var shake = 0.0
+var capture_preview = false
+var captured = false
+var preview_dir = ""
+var step_counter = 0
 
 func _ready() -> void:
 	rng.randomize()
 	smoke_test = "--smoke-test" in OS.get_cmdline_user_args()
+	capture_preview = "--capture-preview" in OS.get_cmdline_user_args()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--preview-dir="):
+			preview_dir = arg.trim_prefix("--preview-dir=")
 	_setup_world()
 	_setup_audio()
 	_load_best()
@@ -46,8 +54,19 @@ func _ready() -> void:
 	hud.start_requested.connect(start_game)
 	hud.pause_requested.connect(toggle_pause)
 	hud.show_menu(best)
-	if smoke_test:
+	if smoke_test or capture_preview:
 		start_game()
+	if capture_preview:
+		_add_soldiers(9)
+		weapon_tier = 1
+		for soldier in squad:
+			art.equip(soldier.get_node("Body/Weapon"),weapon_tier)
+		_spawn_crates()
+		for i in range(10):
+			_spawn_enemy(-5.0+float(i%5)*2.5,-13.0-float(i/5)*3.5,1 if i%4==0 else 0)
+		_spawn_enemy(0.0,-24.0,2)
+		boss_spawned = true
+		_notice("COASTAL HIGHWAY  /  SECTOR 07")
 
 func _setup_world() -> void:
 	var world_env = WorldEnvironment.new()
@@ -66,13 +85,17 @@ func _setup_world() -> void:
 	environment.ambient_light_energy = 0.63
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("a3aeb0")
-	environment.fog_density = 0.009
+	environment.fog_density = 0.007
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.12
+	environment.adjustment_saturation = 0.88
 	world_env.environment = environment
 	add_child(world_env)
 	var sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38,-40,0)
+	sun.rotation_degrees = Vector3(-28,-52,0)
 	sun.light_color = Color("ffe0b6")
-	sun.light_energy = 1.35
+	sun.light_energy = 1.65
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 55.0
 	add_child(sun)
@@ -90,9 +113,9 @@ func _setup_world() -> void:
 			moving_marks.append(mark)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,16.0,20.0)
+	camera.position = Vector3(0,13.8,19.5)
 	camera.look_at(Vector3(0,0,-10))
-	camera.fov = 43.0
+	camera.fov = 46.0
 	camera.current = true
 	dynamic = Node3D.new()
 	add_child(dynamic)
@@ -200,7 +223,14 @@ func _physics_process(delta: float) -> void:
 		if notice_clock <= 0:
 			hud.notice("")
 	_update_hud()
+	if capture_preview and elapsed >= 1.6 and not captured:
+		captured = true
+		_capture_frame()
 	if smoke_test and elapsed >= 4.0:
+		if squad.is_empty() or enemies.is_empty() or crates.is_empty():
+			push_error("Smoke test: expected squad, enemies and supply crates")
+			get_tree().quit(1)
+			return
 		print("OVERRUN_SMOKE_OK")
 		get_tree().quit(0)
 
@@ -208,7 +238,7 @@ func _formation(delta: float) -> void:
 	var cols = mini(7,ceili(sqrt(float(squad.size()))))
 	for i in range(squad.size()):
 		var soldier = squad[i]
-		var row = i / cols
+		var row = floori(float(i) / float(cols))
 		var col = i % cols
 		var count = mini(cols,squad.size()-row*cols)
 		var dest = Vector3(clampf(lane_x+(col-(count-1)*0.5)*0.78,-6.5,6.5),0,3.8+row*0.78)
@@ -430,15 +460,17 @@ func _tracer(a: Vector3,b: Vector3) -> void:
 	var length = a.distance_to(b)
 	if length<0.05:
 		return
-	var n = art.box(dynamic,(a+b)*0.5,Vector3(0.036,0.036,length),"ffdc98" if weapon_tier<3 else "7cddff",0,1.7)
+	var n = art.box(dynamic,(a+b)*0.5,Vector3(0.045,0.045,length),"ffdc98" if weapon_tier<3 else "7cddff",0,2.4)
 	n.look_at(b)
 	effects.append({"node":n,"life":0.065,"vel":Vector3.ZERO,"spark":false})
-	var flash = art.sphere(dynamic,a,Vector3.ONE*0.18,"ffcc79")
+	var flash = art.sphere(dynamic,a,Vector3(0.19,0.19,0.32),"ffcc79")
+	flash.material_override = art.mat("ffdcb2",0,3.0)
 	effects.append({"node":flash,"life":0.045,"vel":Vector3.ZERO,"spark":false})
 
 func _burst(at: Vector3,color: String,count: int) -> void:
 	for i in range(count):
-		var n = art.box(dynamic,at,Vector3.ONE*0.10,color,0,0.8)
+		var n = art.box(dynamic,at,Vector3(0.055,0.055,rng.randf_range(0.12,0.30)),color,0,1.8)
+		n.rotation = Vector3(rng.randf()*TAU,rng.randf()*TAU,rng.randf()*TAU)
 		effects.append({"node":n,"life":rng.randf_range(0.2,0.5),"vel":Vector3(rng.randf_range(-2.8,2.8),rng.randf_range(1.5,4.0),rng.randf_range(-2.8,2.8)),"spark":true})
 
 func _update_effects(delta: float) -> void:
@@ -505,5 +537,18 @@ func _setup_audio() -> void:
 		audio[type] = player
 
 func _play(type: String) -> void:
-	if not smoke_test:
+	if not smoke_test and not capture_preview:
 		audio[type].play()
+
+func _capture_frame() -> void:
+	# Only called by the graphical CI preview, never by headless smoke tests.
+	status = "paused"
+	await RenderingServer.frame_post_draw
+	var image = get_viewport().get_texture().get_image()
+	if preview_dir.is_empty():
+		preview_dir = ProjectSettings.globalize_path("user://")
+	DirAccess.make_dir_recursive_absolute(preview_dir)
+	var result = image.save_png(preview_dir.path_join("operation-overrun.png"))
+	if result != OK:
+		push_error("Could not save preview: %s" % result)
+	get_tree().quit(0 if result == OK else 1)

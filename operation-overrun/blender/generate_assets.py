@@ -116,7 +116,28 @@ def export(name):
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (name+".blend")))
     bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")),export_format="GLB")
 
+def armored_wreck():
+    clear()
+    body=material("Weathered military paint",(.24,.22,.16),.4,.62)
+    rubber=material("Rubber",(.035,.045,.045),.02,.92)
+    box("Lower hull",(0,0,.62),(2.05,3.6,.68),body,.12)
+    box("Upper armored cab",(0,-.25,1.15),(1.8,1.75,.65),body,.10)
+    box("Armored windscreen",(0,.66,1.23),(1.55,.07,.35),glass,.02)
+    box("Rear equipment bed",(0,-1.1,1.0),(1.72,.92,.3),armor,.06)
+    for x in (-1.02,1.02):
+        for y in (-1.17,1.17):
+            cyl("Tire",(x,y,.42),.43,.30,rubber,"X")
+            cyl("Wheel hub",(x*1.15,y,.42),.22,.08,metal,"X")
+        box("Side armor rail",(x,0,.85),(.12,2.25,.42),metal,.04)
+        box("Headlamp",(x*.73,1.83,.77),(.26,.08,.19),amber,.02)
+    box("Front bumper",(0,1.85,.43),(2.05,.15,.22),black,.04)
+    box("Grille",(0,1.82,.76),(.92,.10,.34),black,.02)
+    for x in (-.35,-.18,0,.18,.35):
+        box("Grille fin",(x,1.89,.76),(.045,.03,.30),metal,.008)
+    export("armored_wreck")
+
 soldier()
 soldier(True)
 crate()
+armored_wreck()
 print("Generated editable Blender projects and GLB assets:", OUT)

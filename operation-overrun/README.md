@@ -1,4 +1,4 @@
-# Operation Overrun | 0.1.0
+# Operation Overrun | 0.2.0 — Coastal Highway art pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -57,3 +57,12 @@ Not implemented yet: fully rigged Blender assets, cinematic animations,
 additional environments, campaign progression, vehicles for the player,
 music, performance benchmarking, polished production textures and device QA.
 Squad cap is 48 for the initial prototype; increase only after profiling.
+
+## Version 0.2 art and validation
+
+- Layered soldier armor, squad identification rings, and visible weapon attachments.
+- Procedural asphalt, concrete barriers, scattered debris, bridge supports, shipping containers, armored wrecks, gantry signage, smoke and improved warm/cool lighting.
+- Revised HUD and brighter combat effects.
+- Blender pipeline now exports a beveled armored wreck, automatically used when its GLB is imported. The game has a procedural fallback for source-only checkout.
+- GitHub Actions produces a graphical screenshot and downloadable source package with generated Blender/GLB assets. The preview is a staged gameplay scene, not a proof of normal gameplay balance.
+- Static Blender soldier models are still not used by the articulated runtime soldiers. Full skinning, animation, textures and performance tuning are future work.

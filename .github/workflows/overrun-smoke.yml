@@ -1,4 +1,4 @@
-name: Operation Overrun smoke test
+name: Operation Overrun build and visual QA
 on:
   push:
     paths:
@@ -28,3 +28,53 @@ jobs:
           timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee smoke.log
           grep -q OVERRUN_SMOKE_OK smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
+  visual-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender xvfb libgl1-mesa-dri
+      - name: Install Godot 4.4.1
+        run: |
+          curl --fail --location --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+      - name: Generate editable Blender and glTF assets
+        run: |
+          blender -b -t 2 -P operation-overrun/blender/generate_assets.py
+          test -s operation-overrun/assets/generated/armored_wreck.glb
+          test -s operation-overrun/assets/generated/vanguard.blend
+      - name: Import generated assets
+        run: |
+          set -o pipefail
+          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee import-assets.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader compilation failed|Failed to load script' import-assets.log; then exit 1; fi
+      - name: Capture actual game viewport
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -o pipefail
+          mkdir -p preview
+          timeout 90 xvfb-run -a -s '-screen 0 1600x1000x24' ./godot --path operation-overrun --resolution 1280x800 --audio-driver Dummy -- --capture-preview "--preview-dir=$PWD/preview" 2>&1 | tee preview.log
+          test -s preview/operation-overrun.png
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader compilation failed|Failed to load script' preview.log; then exit 1; fi
+      - name: Upload real screenshot and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operation-overrun-visual-qa
+          path: |
+            preview/
+            import-assets.log
+            preview.log
+      - name: Package complete editable project
+        run: |
+          zip -qr operation-overrun-v0.2.zip operation-overrun -x '*/.godot/*' '*/.git/*' '*.blend1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operation-overrun-v0.2-source
+          path: operation-overrun-v0.2.zip

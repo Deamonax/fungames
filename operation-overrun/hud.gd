@@ -38,7 +38,7 @@ func _ready() -> void:
 	var header = HBoxContainer.new()
 	bar.add_child(header)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var brand = _label("O P E R A T I O N   /   O V E R R U N",16,MINT)
+	var brand = _label("OVERRUN   /   SECTOR 07     •     COASTAL HIGHWAY",16,MINT)
 	header.add_child(brand)
 	var space = Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -78,6 +78,8 @@ func _ready() -> void:
 	notice_label.offset_top = -100
 	notice_label.offset_bottom = -68
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice_label.add_theme_color_override("font_outline_color",Color("142629"))
+	notice_label.add_theme_constant_override("outline_size",7)
 	var help = _label("A / D   •   ARROWS   •   DRAG TO STEER     /     AUTO FIRE",14,MUTED)
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -92,6 +94,9 @@ func _style(bg: Color,border: Color,radius: int) -> StyleBoxFlat:
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(1)
+	s.shadow_color = Color(0.0,0.0,0.0,0.24)
+	s.shadow_size = 5
+	s.shadow_offset = Vector2(0,3)
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = 17
 	s.content_margin_right = 17
@@ -126,7 +131,13 @@ func _stat(title: String,parent: HBoxContainer) -> Label:
 	var v = VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(v)
-	v.add_child(_label(title,12,MUTED))
+	var tag = _label(title,12,MUTED)
+	v.add_child(tag)
+	var accent = ColorRect.new()
+	accent.color = Color("527f7b")
+	accent.custom_minimum_size.y = 2
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(accent)
 	var l = _label("00",22,INK)
 	v.add_child(l)
 	return l
@@ -154,7 +165,7 @@ func _panel(kicker: String,title: String,description: String) -> void:
 	var k = _label(kicker,16,MINT)
 	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(k)
-	var h = _label(title,40,INK)
+	var h = _label(title,46,INK)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(h)
 	var desc = _label(description,18,MUTED)
