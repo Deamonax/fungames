@@ -38,6 +38,7 @@ var capture_preview = false
 var captured = false
 var preview_dir = ""
 var step_counter = 0
+var preview_stage = 0
 
 func _ready() -> void:
 	rng.randomize()
@@ -57,15 +58,20 @@ func _ready() -> void:
 	if smoke_test or capture_preview:
 		start_game()
 	if capture_preview:
+		rng.seed = 707
 		_add_soldiers(9)
 		weapon_tier = 1
 		for soldier in squad:
 			art.equip(soldier.get_node("Body/Weapon"),weapon_tier)
 		_spawn_crates()
+		for crate in crates:
+			crate.node.position.z = -9.0
 		for i in range(10):
 			_spawn_enemy(-5.0+float(i%5)*2.5,-13.0-float(i/5)*3.5,1 if i%4==0 else 0)
 		_spawn_enemy(0.0,-24.0,2)
 		boss_spawned = true
+		enemy_clock = 4.0
+		crate_clock = 4.0
 		_notice("COASTAL HIGHWAY  /  SECTOR 07")
 
 func _setup_world() -> void:
@@ -223,7 +229,7 @@ func _physics_process(delta: float) -> void:
 		if notice_clock <= 0:
 			hud.notice("")
 	_update_hud()
-	if capture_preview and elapsed >= 1.6 and not captured:
+	if capture_preview and elapsed >= 0.32 and not captured:
 		captured = true
 		_capture_frame()
 	if smoke_test and elapsed >= 4.0:

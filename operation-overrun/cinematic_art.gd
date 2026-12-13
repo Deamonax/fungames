@@ -23,6 +23,22 @@ func unit(parent: Node3D, hostile: bool, heavy: bool = false) -> Node3D:
 		box(body,Vector3(0,1.05,-0.30),Vector3(0.43,0.31,0.14),"54413d",0.35)
 		for x in [-0.38,0.38]:
 			box(body,Vector3(x,1.18,0.0),Vector3(0.30,0.25,0.39),"70524a",0.3)
+	var generated = "res://assets/generated/%s_rig.glb" % ("hostile" if hostile else "vanguard")
+	if ResourceLoader.exists(generated):
+		var packed = load(generated)
+		if packed is PackedScene:
+			var rig = packed.instantiate()
+			var torso = rig.find_child("TorsoRig",true,false)
+			var left = rig.find_child("LeftLegRig",true,false)
+			var right = rig.find_child("RightLegRig",true,false)
+			if torso is Node3D and left is Node3D and right is Node3D:
+				# Retain the gameplay's pivots and replace only their visuals.
+				_swap_visuals(body,torso)
+				_swap_visuals(body.get_node("LeftLeg"),left)
+				_swap_visuals(body.get_node("RightLeg"),right)
+				rig.free()
+			else:
+				rig.free()
 	if not hostile:
 		if selection_mesh == null:
 			selection_mesh = TorusMesh.new()
@@ -183,3 +199,14 @@ func _smoke(parent: Node3D,at: Vector3,index: int) -> void:
 	n.material_override = shader
 	r.add_child(n)
 	n.position.y = 8.5
+
+func _swap_visuals(target: Node3D, source: Node3D) -> void:
+	# Generated source groups are in matching local coordinates. No physics or
+	# animation node is removed. Duplicate before the temporary scene is freed.
+	for child in target.get_children():
+		if child is MeshInstance3D:
+			target.remove_child(child)
+			child.queue_free()
+	for child in source.get_children():
+		if child is Node3D:
+			target.add_child(child.duplicate())

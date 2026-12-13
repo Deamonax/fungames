@@ -30,29 +30,21 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
   visual-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender and graphics runtime
+      - name: Install graphics runtime
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y blender xvfb libgl1-mesa-dri
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
       - name: Install Godot 4.4.1
         run: |
-          curl --fail --location --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -q godot.zip
-          chmod +x Godot_v4.4.1-stable_linux.x86_64
           mv Godot_v4.4.1-stable_linux.x86_64 godot
-      - name: Generate editable Blender and glTF assets
-        run: |
-          blender -b -t 2 -P operation-overrun/blender/generate_assets.py
-          test -s operation-overrun/assets/generated/armored_wreck.glb
-          test -s operation-overrun/assets/generated/vanguard.blend
-      - name: Import generated assets
-        run: |
-          set -o pipefail
-          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee import-assets.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Shader compilation failed|Failed to load script' import-assets.log; then exit 1; fi
+          chmod +x godot
+      - name: Import project
+        run: ./godot --headless --path operation-overrun --editor --import --quit
       - name: Capture actual game viewport
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -69,12 +61,63 @@ jobs:
           name: operation-overrun-visual-qa
           path: |
             preview/
-            import-assets.log
             preview.log
-      - name: Package complete editable project
+  blender-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and exporter dependencies
         run: |
-          zip -qr operation-overrun-v0.2.zip operation-overrun -x '*/.godot/*' '*/.git/*' '*.blend1'
+          sudo apt-get update -qq
+          sudo apt-get install -y blender python3-numpy
+      - name: Generate editable Blender and glTF assets
+        run: |
+          blender -b -t 2 --python-exit-code 1 -P operation-overrun/blender/generate_assets.py
+          test -s operation-overrun/assets/generated/armored_wreck.glb
+          test -s operation-overrun/assets/generated/vanguard_rig.glb
+          test -s operation-overrun/assets/generated/hostile_rig.glb
+      - name: Package complete editable project
+        run: zip -qr operation-overrun-v0.3.zip operation-overrun -x '*/.godot/*' '*.blend1'
       - uses: actions/upload-artifact@v4
         with:
-          name: operation-overrun-v0.2-source
-          path: operation-overrun-v0.2.zip
+          name: operation-overrun-v0.3-source
+          path: operation-overrun-v0.3.zip
+      - name: Install Godot
+        run: |
+          curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+          chmod +x godot
+      - name: Validate imported Blender models
+        run: |
+          set -o pipefail
+          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee asset-import.log
+          timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee asset-smoke.log
+          grep -q OVERRUN_SMOKE_OK asset-smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' asset-import.log asset-smoke.log; then exit 1; fi
+  windows-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+          chmod +x godot
+          curl -fL --retry 3 -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          unzip -q templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv templates "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+      - name: Export Windows game
+        run: |
+          mkdir -p "$PWD/dist"
+          ./godot --headless --path operation-overrun --editor --import --quit
+          ./godot --headless --path operation-overrun --export-release "Windows Desktop" "$PWD/dist/OperationOverrun.exe"
+          test -s dist/OperationOverrun.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operation-overrun-windows
+          path: dist/

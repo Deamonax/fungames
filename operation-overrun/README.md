@@ -1,4 +1,4 @@
-# Operation Overrun | 0.2.0 — Coastal Highway art pass
+# Operation Overrun | 0.3.0 — Preview and articulated asset pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -24,7 +24,7 @@ with skyline, directional lighting, muzzle flashes, tracers, sparks, articulated
 leg motion, and a custom HUD. No external assets are required. The style is
 stylized military, not photorealistic. The separate Blender script generates
 editable .blend and .glb props and static soldiers for the next art pass.
-The game does not yet load those generated models.
+The game loads the generated articulated soldier groups and armored wreck when imported; otherwise it uses the procedural fallback.
 
 With Blender installed:
 
@@ -66,3 +66,7 @@ Squad cap is 48 for the initial prototype; increase only after profiling.
 - Blender pipeline now exports a beveled armored wreck, automatically used when its GLB is imported. The game has a procedural fallback for source-only checkout.
 - GitHub Actions produces a graphical screenshot and downloadable source package with generated Blender/GLB assets. The preview is a staged gameplay scene, not a proof of normal gameplay balance.
 - Static Blender soldier models are still not used by the articulated runtime soldiers. Full skinning, animation, textures and performance tuning are future work.
+
+## Version 0.3
+
+Blender now generates editable rigid-part soldier models, with separate torso and left/right leg groups attached to the existing Godot animation pivots. These are articulated object meshes, not a fully skinned skeletal rig. The visual preview is deliberately independent of Blender installation, so it captures the fallback runtime when generated assets are absent. A separate asset job tests the generated models. A separate Windows export job packages an executable that can be launched without Godot. See Actions for actual build status and artifacts.
