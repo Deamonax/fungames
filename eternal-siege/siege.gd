@@ -102,13 +102,17 @@ func _make_world() -> void:
 	env.background_color = Color("294c58")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("d0e4dd")
-	env.ambient_light_energy = 0.64
+	env.ambient_light_energy = 0.33
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.04
 	we.environment = env
 	add_child(we)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48,-35,0)
 	sun.light_color = Color("fff0d4")
-	sun.light_energy = 0.9
+	sun.light_energy = 0.56
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 42
 	add_child(sun)
@@ -232,6 +236,7 @@ func _action(command: String,value: int) -> void:
 		"wave": _start_wave()
 		"build": _build(value)
 		"upgrade": _upgrade(value)
+		"mastery": _mastery()
 		"sell": _sell()
 		"target": 
 			if towers.has(selected):
@@ -267,7 +272,7 @@ func _build(kind: int) -> void:
 	var cost = int(Rules.TOWERS[kind].cost)
 	if gold<cost: return
 	gold -= cost
-	towers[selected] = {"node":art.tower(dynamic,PADS[selected],kind,1,-1),"kind":kind,"level":1,"spec":-1,"cd":0.0,"target":0,"spent":cost}
+	towers[selected] = {"node":art.tower(dynamic,PADS[selected],kind,1,-1),"kind":kind,"level":1,"spec":-1,"mastery":0,"cd":0.0,"target":0,"spent":cost}
 	_ring_effect(PADS[selected],0.8,"e9d39b")
 	_play("build")
 	_select(selected)
@@ -292,6 +297,23 @@ func _upgrade(spec: int) -> void:
 	_select(selected)
 	_save_checkpoint()
 
+func _mastery() -> void:
+	if state!="ready" and state!="wave": return
+	if not towers.has(selected): return
+	var t = towers[selected]
+	if t.level!=3 or t.mastery>=3: return
+	var cost = Rules.mastery_cost(t.mastery)
+	if gold<cost: return
+	gold -= cost
+	t.spent += cost
+	t.mastery += 1
+	t.node.queue_free()
+	t.node = art.tower(dynamic,PADS[selected],t.kind,t.level,t.spec,t.mastery)
+	_ring_effect(PADS[selected],1.3,Rules.TOWERS[t.kind].color)
+	_play("build")
+	_select(selected)
+	_save_checkpoint()
+
 func _sell() -> void:
 	if state!="ready" and state!="wave": return
 	if not towers.has(selected): return
@@ -303,7 +325,7 @@ func _sell() -> void:
 	_save_checkpoint()
 
 func _range(t: Dictionary) -> float:
-	var r = float(Rules.TOWERS[t.kind].range)+0.23*(t.level-1)
+	var r = float(Rules.TOWERS[t.kind].range)+0.23*(t.level-1)+0.14*t.mastery
 	if t.kind==0 and t.spec==0: r += 1.0
 	return r*(1.12 if relics.has(6) else 1.0)
 
@@ -354,7 +376,7 @@ func _advance(e: Dictionary,amount: float) -> void:
 		e.segment += 1
 		e.offset = 0.0
 	if enemies.has(e):
-		lives = maxi(0,lives-int(Rules.FOES[e.kind].leak))
+		lives = 0 if e.kind==9 else maxi(0,lives-int(Rules.FOES[e.kind].leak))
 		_remove_enemy(e,false)
 
 func _physics_process(delta: float) -> void:
@@ -386,6 +408,7 @@ func _physics_process(delta: float) -> void:
 		elif enemies.is_empty() and queue.is_empty(): _wave_done()
 	if is_instance_valid(hud):
 		hud.update_values(gold,lives,wave,kills,reactions,meteor_cd,frost_cd,state,speed,paused,auto_wave)
+		_update_boss_hud()
 	if preview and clock>=0.6 and not captured:
 		captured = true
 		_capture()
@@ -450,8 +473,8 @@ func _update_towers(dt: float) -> void:
 		var def = Rules.TOWERS[kind]
 		var target = _target(PADS[i],_range(t),t.target,kind)
 		if target.is_empty(): continue
-		var damage = float(def.damage)*[1.0,1.55,2.25][t.level-1]
-		var rate = float(def.rate)/(1.0+0.12*(t.level-1))
+		var damage = float(def.damage)*[1.0,1.55,2.25][t.level-1]*(1.0+0.28*t.mastery)
+		var rate = float(def.rate)/(1.0+0.12*(t.level-1)+0.07*t.mastery)
 		t.cd = rate
 		_attack(t,target,damage)
 
@@ -483,7 +506,7 @@ func _attack(t: Dictionary,e: Dictionary,damage: float) -> void:
 				_beam(src,_v(_p(extra.node),0.72),color)
 				_damage(extra,damage*0.75)
 	elif k==1:
-		var radius = (2.1 if t.spec==1 else 1.45)*(1.35 if relics.has(7) else 1.0)
+		var radius = (2.1 if t.spec==1 else 1.45)*(1.35 if relics.has(7) else 1.0)*(1.0+0.08*t.mastery)
 		_ring_effect(p,radius,color)
 		for other in enemies.duplicate():
 			if p.distance_to(_p(other.node))<=radius:
@@ -494,11 +517,11 @@ func _attack(t: Dictionary,e: Dictionary,damage: float) -> void:
 				_damage(other,power,t.spec==0)
 	elif k==2:
 		var was_slow = e.slow>0
-		e.slow = 3.2 if t.spec==0 else 1.8
+		e.slow = (3.2 if t.spec==0 else 1.8)+0.22*t.mastery
 		_damage(e,damage*(1.65 if t.spec==1 and was_slow else 1.0),true)
 	elif k==3:
 		var hit: Array = [e]
-		var count = 2+(2 if t.spec==0 else 0)+(2 if relics.has(0) else 0)
+		var count = 2+(2 if t.spec==0 else 0)+(2 if relics.has(0) else 0)+int(t.mastery/2)
 		var previous = p
 		for j in range(count):
 			var next: Dictionary = {}
@@ -535,7 +558,7 @@ func _attack(t: Dictionary,e: Dictionary,damage: float) -> void:
 			for other in enemies:
 				if _p(other.node).distance_to(p)<1.45: other.burn = 3.0
 	elif k==5:
-		e.poison = mini(8 if t.spec==0 else 5,e.poison+1)
+		e.poison = mini((8 if t.spec==0 else 5)+t.mastery,e.poison+1)
 		e.poison_time = 5.0
 		if t.spec==1: e.corrosion = 4.0
 		_damage(e,damage,true)
@@ -563,7 +586,7 @@ func _remove_enemy(e: Dictionary,dead: bool) -> void:
 	var p = _p(e.node)
 	if dead:
 		kills += 1
-		gold += roundi(float(Rules.FOES[e.kind].gold)*(1.15 if relics.has(3) else 1.0))
+		gold += roundi(float(Rules.FOES[e.kind].gold)*(1.15 if relics.has(3) else 1.0)*(1.0-minf(0.20,maxi(0,wave-9)*0.018)))
 		_ring_effect(p,0.45 if e.kind<8 else 2.1,Rules.FOES[e.kind].color)
 	enemies.erase(e)
 	e.node.queue_free()
@@ -695,6 +718,13 @@ func _refresh() -> void:
 	hud.show_selection(selected,towers.get(selected,{}),gold,state)
 	hud.set_modes(hero_move,spell_mode)
 
+func _update_boss_hud() -> void:
+	for e in enemies:
+		if e.kind>=8:
+			hud.boss_status(Rules.FOES[e.kind].name,e.hp/e.max_hp,e.phase)
+			return
+	hud.boss_status("",0.0,false)
+
 func _capture() -> void:
 	paused = true
 	await RenderingServer.frame_post_draw
@@ -715,6 +745,8 @@ func _run_test() -> void:
 	_upgrade(-1)
 	_upgrade(1)
 	if towers[0].level!=3 or towers[0].spec!=1: errors.append("specialize")
+	_mastery()
+	if towers[0].mastery!=1: errors.append("mastery")
 	_sell()
 	if towers.has(0): errors.append("sell")
 	for i in range(6):
@@ -785,7 +817,7 @@ func _save_checkpoint() -> void:
 	var saved_towers: Array = []
 	for id in towers:
 		var t = towers[id]
-		saved_towers.append({"pad":id,"kind":t.kind,"level":t.level,"spec":t.spec,"spent":t.spent,"target":t.target})
+		saved_towers.append({"pad":id,"kind":t.kind,"level":t.level,"spec":t.spec,"mastery":t.mastery,"spent":t.spent,"target":t.target})
 	checkpoint = {"version":1,"wave":wave,"gold":gold,"lives":lives,"mode":mode,"kills":kills,"reactions":reactions,"relics":relics.duplicate(),"towers":saved_towers}
 	var f = FileAccess.open("user://siege-run.json",FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(checkpoint))
@@ -815,7 +847,8 @@ func _restore_checkpoint() -> void:
 		if id<0 or id>=PADS.size() or k<0 or k>=Rules.TOWERS.size() or towers.has(id): continue
 		var lv = clampi(int(t.get("level",1)),1,3)
 		var spec = clampi(int(t.get("spec",-1)),-1,1)
-		towers[id] = {"node":art.tower(dynamic,PADS[id],k,lv,spec),"kind":k,"level":lv,"spec":spec,"cd":0.0,"target":clampi(int(t.get("target",0)),0,2),"spent":maxi(0,int(t.get("spent",Rules.TOWERS[k].cost)))}
+		var mastery = clampi(int(t.get("mastery",0)),0,3)
+		towers[id] = {"node":art.tower(dynamic,PADS[id],k,lv,spec,mastery),"kind":k,"level":lv,"spec":spec,"mastery":mastery,"cd":0.0,"target":clampi(int(t.get("target",0)),0,2),"spent":maxi(0,int(t.get("spent",Rules.TOWERS[k].cost)))}
 	_note("Checkpoint restored / next wave ready")
 	_refresh()
 
@@ -836,6 +869,10 @@ func _run_campaign_test() -> void:
 				if towers.has(i) and towers[i].level<3 and gold>=Rules.upgrade_cost(towers[i].kind,towers[i].level):
 					selected = i
 					_upgrade(0 if towers[i].level==2 else -1)
+			for i in order:
+				if towers.has(i) and towers[i].level==3 and towers[i].mastery<3 and gold>=Rules.mastery_cost(towers[i].mastery):
+					selected = i
+					_mastery()
 			_start_wave()
 		elif state=="relic":
 			_choose_relic(0)

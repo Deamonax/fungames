@@ -18,7 +18,7 @@ const FOES = [
 	{"name":"Shield Guard","hp":180.0,"speed":1.4,"gold":20,"armor":0.34,"color":"79a8a5","leak":2},
 	{"name":"Ash Dragon","hp":170.0,"speed":2.2,"gold":22,"armor":0.05,"color":"e58063","leak":2},
 	{"name":"Hydra","hp":1350.0,"speed":0.72,"gold":150,"armor":0.18,"color":"72bba2","leak":6},
-	{"name":"Void Colossus","hp":2600.0,"speed":0.78,"gold":250,"armor":0.3,"color":"b296e7","leak":9}
+	{"name":"Void Colossus","hp":2150.0,"speed":0.78,"gold":250,"armor":0.3,"color":"b296e7","leak":9}
 ]
 const RELICS = [
 	{"name":"Stormheart","desc":"Storm chains +2; shock lasts longer."},
@@ -47,5 +47,8 @@ static func wave(n: int) -> Array:
 static func upgrade_cost(kind: int,level: int) -> int:
 	return roundi(TOWERS[kind].cost*(0.78 if level==1 else 1.28))
 static func health(kind: int,n: int,mode: int) -> float:
-	var scale = 1.0+0.067*(n-1)+0.0025*pow(n-1,2)
+	var scale = 1.0+0.075*(n-1)+0.0035*pow(n-1,2)
 	return FOES[kind].hp*scale*[0.82,1.0,1.25][mode]
+
+static func mastery_cost(rank: int) -> int:
+	return [240,420,650][clampi(rank,0,2)]

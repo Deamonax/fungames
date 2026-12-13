@@ -84,12 +84,12 @@ func pad(parent: Node3D,p: Vector2) -> Node3D:
 	box(n,Vector3(0,0.22,0),Vector3(0.09,0.03,0.65),"dbc68c")
 	return n
 
-func tower(parent: Node3D,p: Vector2,kind: int,level: int,spec: int) -> Node3D:
+func tower(parent: Node3D,p: Vector2,kind: int,level: int,spec: int,mastery: int = 0) -> Node3D:
 	var n = node(parent,Vector3(p.x,0.19,p.y))
 	var col: String = Rules.TOWERS[kind].color
-	var h = 1.45+0.27*level
+	var h = 1.45+0.27*level+0.10*mastery
 	pillar(n,Vector3(0,0.14,0),0.66,0.59,0.28,"7b827b",8)
-	pillar(n,Vector3(0,h*0.5,0),0.46,0.35,h,"64716e" if kind!=4 else "795a4c",8)
+	pillar(n,Vector3(0,h*0.5,0),0.46,0.35,h,["60786b","6a6e73","657f91","6d6689","795a4c","536c4d"][kind],8)
 	for i in range(6):
 		var a = TAU*i/6.0
 		var buttress = box(n,Vector3(cos(a)*0.39,0.62,sin(a)*0.39),Vector3(0.15,0.95,0.18),"9a9b82")
@@ -154,6 +154,12 @@ func tower(parent: Node3D,p: Vector2,kind: int,level: int,spec: int) -> Node3D:
 		for i in range(3 if spec==0 else 5):
 			var a = TAU*i/(3 if spec==0 else 5)
 			ball(head,Vector3(cos(a)*0.51,0.9,sin(a)*0.51),Vector3.ONE*0.13,col,1.5)
+	for i in range(mastery):
+		var y = h-0.65-i*0.18
+		pillar(n,Vector3(0,y,0),0.53,0.53,0.055,col,8,0.8)
+		for j in range(3):
+			var angle = TAU*j/3+i*0.6
+			ball(head,Vector3(cos(angle)*0.63,0.90+i*0.14,sin(angle)*0.63),Vector3.ONE*0.11,col,1.3)
 	return n
 
 func _tree(parent: Node3D,p: Vector3,size: float,variant: int) -> void:
@@ -171,7 +177,10 @@ func _tree(parent: Node3D,p: Vector3,size: float,variant: int) -> void:
 func world(parent: Node3D, routes: Array, pads: Array) -> void:
 	rng.seed = 8271
 	box(parent,Vector3(0,-0.92,0),Vector3(26.8,1.35,16.9),"625b50")
-	box(parent,Vector3(0,-0.22,0),Vector3(26.3,0.45,16.4),"69845a")
+	var ground = box(parent,Vector3(0,-0.22,0),Vector3(26.3,0.45,16.4),"69845a")
+	var grass = ShaderMaterial.new()
+	grass.shader = preload("res://terrain.gdshader")
+	ground.material_override = grass
 	var water = box(parent,Vector3(0,-1.62,0),Vector3(65,0.22,55),"387d89")
 	var sm = ShaderMaterial.new()
 	sm.shader = preload("res://water.gdshader")
@@ -179,6 +188,8 @@ func world(parent: Node3D, routes: Array, pads: Array) -> void:
 	for x in range(-13,14):
 		for z in [-8.1,8.1]:
 			box(parent,Vector3(x,-0.55,z),Vector3(0.9,0.7,0.6),["777767","777264","8b8270"][rng.randi_range(0,2)])
+	var road_mat = ShaderMaterial.new()
+	road_mat.shader = preload("res://road.gdshader")
 	for route in routes:
 		for i in range(route.size()-1):
 			var a: Vector2 = route[i]
@@ -189,9 +200,11 @@ func world(parent: Node3D, routes: Array, pads: Array) -> void:
 			edge.rotation.y = atan2(d.x,d.y)
 			var road = box(parent,Vector3(mid.x,0.045,mid.y),Vector3(1.61,0.035,d.length()+1.48),"c1a47a")
 			road.rotation.y = atan2(d.x,d.y)
+			road.material_override = road_mat
 		for i in range(route.size()):
 			var p: Vector2 = route[i]
-			pillar(parent,Vector3(p.x,0.05,p.y),0.81,0.81,0.04,"c1a47a",12)
+			var corner = pillar(parent,Vector3(p.x,0.05,p.y),0.81,0.81,0.04,"c1a47a",12)
+			corner.material_override = road_mat
 	for i in range(390):
 		var p = Vector2(rng.randf_range(-12.9,12.9),rng.randf_range(-7.7,7.7))
 		var clear = true
@@ -212,6 +225,11 @@ func world(parent: Node3D, routes: Array, pads: Array) -> void:
 			var c = ["85a467","76955e","b3b57a"][i%3]
 			pillar(parent,at+Vector3.UP*0.025,rng.randf_range(0.13,0.33),0.12,0.04,c,5)
 	for p in pads: pad(parent,p)
+	for i in range(28):
+		var x = -12.8+i*0.92
+		for side in [-1,1]:
+			var rock = ball(parent,Vector3(x,-0.70,side*8.15),Vector3(rng.randf_range(0.7,1.3),rng.randf_range(0.65,1.4),0.78),"777b70")
+			rock.rotation.y = rng.randf()*TAU
 	# Gate and citadel at the converging paths.
 	var castle = node(parent,Vector3(11.9,0,0))
 	box(castle,Vector3(0,0.88,0),Vector3(1.6,1.75,3.8),"a6a99b")

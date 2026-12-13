@@ -13,3 +13,7 @@ Godot tests: godot --headless --path . -- --test-siege
 ## 0.2
 
 Wave-boundary checkpoint saves, enemy health bars, synthesized audio with mute control, improved targeting, fixed material color alpha, bounded tracer meshes, and a full-campaign bot simulation. The saved checkpoint replays the last wave from its beginning if the browser is closed mid-wave. The bot result is a balance observation, not proof of enjoyment or difficulty.
+
+## 0.3
+
+Added three mastery ranks after tower specialization, boss health indicators, revised late-wave difficulty and gold rewards, and a final-boss escape defeat condition. Darker cinematic lighting, procedural stone paving and textured grass. Mastery is saved in checkpoints. The campaign simulation now spends excess gold on mastery.

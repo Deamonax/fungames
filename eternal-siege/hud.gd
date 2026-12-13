@@ -14,6 +14,9 @@ var details: VBoxContainer
 var stats: Label
 var wave_label: Label
 var note: Label
+var boss_panel: PanelContainer
+var boss_label: Label
+var boss_bar: ProgressBar
 var next_button: Button
 var speed_button: Button
 var pause_button: Button
@@ -73,6 +76,30 @@ func _ready() -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_color_override("font_outline_color",Color("1c2a2a"))
 	note.add_theme_constant_override("outline_size",6)
+	boss_panel = PanelContainer.new()
+	root.add_child(boss_panel)
+	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_panel.offset_left = -195
+	boss_panel.offset_right = 195
+	boss_panel.offset_top = 105
+	boss_panel.offset_bottom = 148
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_panel.add_theme_stylebox_override("panel",_style(Color("253238df"),Color("c08275"),7))
+	var boss_stack = VBoxContainer.new()
+	boss_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_panel.add_child(boss_stack)
+	boss_label = _label("",13,GOLD)
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_stack.add_child(boss_label)
+	boss_bar = ProgressBar.new()
+	boss_bar.max_value = 1.0
+	boss_bar.show_percentage = false
+	boss_bar.custom_minimum_size.y = 6
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.add_theme_stylebox_override("background",_style(Color("364349"),Color("364349"),2))
+	boss_bar.add_theme_stylebox_override("fill",_style(Color("e18273"),Color("e18273"),2))
+	boss_stack.add_child(boss_bar)
+	boss_panel.hide()
 	bottom = PanelContainer.new()
 	root.add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -253,6 +280,7 @@ func show_selection(index: int,tower: Dictionary,gold: int,state: String) -> voi
 	else:
 		var t = Rules.TOWERS[tower.kind]
 		selection_title.text = "%s  /  LV %d" % [t.name,tower.level]
+		if tower.mastery>0: selection_title.text += " +"+str(tower.mastery)
 		selection_hint.text = t.desc if tower.spec<0 else t.paths[tower.spec]
 		if tower.level==1:
 			var cost = Rules.upgrade_cost(tower.kind,1)
@@ -261,6 +289,9 @@ func show_selection(index: int,tower: Dictionary,gold: int,state: String) -> voi
 			var cost = Rules.upgrade_cost(tower.kind,2)
 			for i in range(2):
 				_cost_button("%s • %d gold\n%s" % [t.paths[i],cost,t.tips[i]],"upgrade",i,cost,Color(t.color),gold)
+		elif tower.mastery<3:
+			var cost = Rules.mastery_cost(tower.mastery)
+			_cost_button("Mastery %d  /  %d gold\nBoost damage, range and attack speed" % [tower.mastery+1,cost],"mastery",0,cost,Color(t.color),gold)
 		commands.add_child(_button("Target\n"+["First","Strong","Nearest"][tower.target],"target",0,MINT))
 		commands.add_child(_button("Sell\n%d gold" % floori(tower.spent*0.68),"sell",0))
 	commands.add_child(_button("Close","close",0))
@@ -292,3 +323,9 @@ func update_values(gold: int,lives: int,wave: int,kills: int,reactions: int,mete
 
 func set_mute(value: bool) -> void:
 	mute_button.text = "Muted" if value else "Sound"
+
+func boss_status(name: String,fraction: float,enraged: bool) -> void:
+	boss_panel.visible = not name.is_empty()
+	if name.is_empty(): return
+	boss_label.text = name.to_upper()+("  /  ENRAGED" if enraged else "")
+	boss_bar.value = clampf(fraction,0.0,1.0)
