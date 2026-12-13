@@ -1,0 +1,30 @@
+name: Operation Overrun smoke test
+on:
+  push:
+    paths:
+      - 'operation-overrun/**'
+      - '.github/workflows/overrun-smoke.yml'
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.4.1
+        run: |
+          curl --fail --location --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+      - name: Import assets and validate scripts
+        run: |
+          set -o pipefail
+          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' import.log; then exit 1; fi
+      - name: Exercise mission startup
+        run: |
+          set -o pipefail
+          timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee smoke.log
+          grep -q OVERRUN_SMOKE_OK smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi

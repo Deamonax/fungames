@@ -1,0 +1,122 @@
+"""Generate editable Blender source and glTF props for Operation Overrun.
+Run: blender -b -t 2 -P blender/generate_assets.py
+Outputs are relative to the project, not the current directory.
+"""
+from pathlib import Path
+import math
+import bpy
+from mathutils import Vector
+
+PROJECT = Path(__file__).resolve().parents[1]
+OUT = PROJECT / "assets" / "generated"
+OUT.mkdir(parents=True, exist_ok=True)
+
+def clear():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
+def material(name, color, metallic=0.0, roughness=0.5):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.diffuse_color = (*color, 1)
+    m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF")
+    p.inputs["Base Color"].default_value = (*color,1)
+    p.inputs["Metallic"].default_value = metallic
+    p.inputs["Roughness"].default_value = roughness
+    return m
+
+olive = material("Desaturated sage",(.20,.34,.30))
+armor = material("Ceramic armor",(.085,.15,.16),.15)
+black = material("Graphite steel",(.035,.05,.06),.65,.32)
+amber = material("Brass warning paint",(.80,.46,.12),.20)
+skin = material("Face",(.55,.35,.23))
+glass = material("Visor",(.09,.30,.34),.6,.18)
+red = material("Hostile oxide",(.46,.13,.09))
+metal = material("Machined alloy",(.26,.33,.36),.75,.28)
+
+def box(name, loc, size, mat, bevel=.035):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=loc)
+    ob=bpy.context.object
+    ob.name=name
+    ob.dimensions=size
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    ob.data.materials.append(mat)
+    if bevel:
+        mod=ob.modifiers.new("Machined edge","BEVEL")
+        mod.width=bevel
+        mod.segments=2
+        norm=ob.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
+    return ob
+
+def ellipsoid(name,loc,scale,mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,location=loc)
+    ob=bpy.context.object
+    ob.name=name
+    ob.scale=scale
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    ob.data.materials.append(mat)
+    for p in ob.data.polygons: p.use_smooth=True
+    return ob
+
+def cyl(name,loc,radius,depth,mat,axis="Z"):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=radius,depth=depth,location=loc)
+    ob=bpy.context.object
+    ob.name=name
+    if axis=="Y": ob.rotation_euler.x=math.pi/2
+    if axis=="X": ob.rotation_euler.y=math.pi/2
+    ob.data.materials.append(mat)
+    return ob
+
+def rifle(x=.13,y=.47,z=.98):
+    box("Receiver",(x,y,z),(.15,.55,.16),black)
+    box("Upper rail",(x,y+.07,z+.10),(.16,.3,.06),metal,.01)
+    box("Stock",(x,y-.35,z),(.13,.21,.14),armor,.02)
+    box("Magazine",(x,y,z-.13),(.11,.15,.22),black,.015)
+    cyl("Barrel",(x,y+.40,z),.033,.37,metal,"Y")
+    cyl("Muzzle",(x,y+.62,z),.05,.10,black,"Y")
+
+def soldier(hostile=False):
+    clear()
+    fabric=red if hostile else olive
+    for side in (-1,1):
+        x=side*.16
+        box("Thigh",(x,0,.40),(.22,.26,.35),fabric)
+        box("Knee",(x,.07,.29),(.24,.22,.15),armor)
+        box("Boot",(x,.05,.11),(.24,.35,.22),black)
+        box("Shoulder",(side*.34,0,1.10),(.24,.31,.23),armor)
+        arm=box("Forearm",(side*.30,.20,.95),(.19,.42,.18),fabric)
+        arm.rotation_euler.z=side*.25
+        box("Glove",(side*.20,.40,.96),(.17,.18,.17),black)
+    box("Torso",(0,0,.86),(.48,.33,.49),fabric,.06)
+    box("Chest plate",(0,.16,1.02),(.48,.13,.35),armor)
+    box("Backpack",(0,-.25,1.0),(.39,.24,.42),armor)
+    for x in (-.16,0,.16):
+        box("Magazine pouch",(x,.23,.83),(.12,.10,.17),black,.015)
+    ellipsoid("Face",(0,.01,1.39),(.17,.16,.18),skin)
+    ellipsoid("Helmet",(0,-.01,1.47),(.23,.22,.17),armor)
+    box("Visor",(0,.18,1.42),(.30,.055,.085),glass,.02)
+    rifle()
+    export("hostile" if hostile else "vanguard")
+
+def crate():
+    clear()
+    box("Crate",(0,0,.7),(2.15,1.20,1.40),armor,.06)
+    for x in (-1,1):
+        box("Edge protector",(x,0,.7),(.16,1.25,1.46),amber,.025)
+    for z in (.12,1.29):
+        for y in (-.62,.62):
+            box("Rail",(0,y,z),(2,.09,.13),metal,.02)
+    for x in (-.62,.62):
+        box("Latch",(x,.64,.98),(.18,.12,.20),metal,.02)
+    box("Reinforced lid",(0,0,1.43),(1.72,.84,.12),black,.03)
+    export("supply_crate")
+
+def export(name):
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (name+".blend")))
+    bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")),export_format="GLB")
+
+soldier()
+soldier(True)
+crate()
+print("Generated editable Blender projects and GLB assets:", OUT)
