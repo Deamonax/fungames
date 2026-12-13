@@ -9,3 +9,7 @@ The first release is one complete campaign battle, not the entire long-term game
 Web export is single-threaded and static-host friendly. Deploy the contents of the web artifact (including index.html and accompanying wasm/pck/js) to Netlify or GitHub Pages. On mobile use landscape. Device/browser testing is not implied by a successful export.
 
 Godot tests: godot --headless --path . -- --test-siege
+
+## 0.2
+
+Wave-boundary checkpoint saves, enemy health bars, synthesized audio with mute control, improved targeting, fixed material color alpha, bounded tracer meshes, and a full-campaign bot simulation. The saved checkpoint replays the last wave from its beginning if the browser is closed mid-wave. The bot result is a balance observation, not proof of enjoyment or difficulty.

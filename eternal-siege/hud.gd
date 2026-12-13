@@ -21,6 +21,7 @@ var hero_button: Button
 var meteor_button: Button
 var frost_button: Button
 var auto_button: Button
+var mute_button: Button
 var selection_title: Label
 var selection_hint: Label
 var active_buttons: Array[Button] = []
@@ -39,7 +40,7 @@ func _ready() -> void:
 	header.offset_top = 8
 	header.offset_bottom = 72
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_stylebox_override("panel",_style(Color("d922343b"),Color("b19d72"),8))
+	header.add_theme_stylebox_override("panel",_style(Color("22343bd9"),Color("b19d72"),8))
 	top = HBoxContainer.new()
 	header.add_child(top)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,7 +51,7 @@ func _ready() -> void:
 	identity.add_child(_label("ETERNAL SIEGE",19,GOLD))
 	wave_label = _label("THE EMERALD GATE",13,MUTED)
 	identity.add_child(wave_label)
-	stats = _label("",21,INK)
+	stats = _label("",18,INK)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(stats)
@@ -60,6 +61,8 @@ func _ready() -> void:
 	top.add_child(pause_button)
 	auto_button = _button("Auto OFF","auto",0)
 	top.add_child(auto_button)
+	mute_button = _button("Sound","mute",0)
+	top.add_child(mute_button)
 	note = _label("",19,GOLD)
 	root.add_child(note)
 	note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -78,7 +81,7 @@ func _ready() -> void:
 	bottom.offset_top = -151
 	bottom.offset_bottom = -8
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_theme_stylebox_override("panel",_style(Color("ef20332f"),Color("b19d72"),9))
+	bottom.add_theme_stylebox_override("panel",_style(Color("20332fef"),Color("b19d72"),9))
 	var v = VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(v)
@@ -171,7 +174,7 @@ func _modal(kicker: String,title: String,desc: String) -> VBoxContainer:
 	overlay.offset_right = 350
 	overlay.offset_top = -235
 	overlay.offset_bottom = 235
-	overlay.add_theme_stylebox_override("panel",_style(Color("f21d2f32"),GOLD,12))
+	overlay.add_theme_stylebox_override("panel",_style(Color("1d2f32f2"),GOLD,12))
 	var stack = VBoxContainer.new()
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.add_theme_constant_override("separation",14)
@@ -188,10 +191,12 @@ func _modal(kicker: String,title: String,desc: String) -> VBoxContainer:
 	stack.add_child(d)
 	return stack
 
-func show_menu(best: int) -> void:
+func show_menu(best: int,can_continue: bool = false) -> void:
 	top.hide()
 	bottom.hide()
 	var stack = _modal("FUNGAMES / THE EMERALD GATE","ETERNAL SIEGE","Build your defenses. Combine elements. Defeat twenty waves of monsters.\n\nBest wave cleared: %d / 20" % best)
+	if can_continue:
+		stack.add_child(_button("CONTINUE SAVED BATTLE","continue",0,MINT))
 	for i in range(3):
 		var b = _button(["ADVENTURER / relaxed","VETERAN / balanced","NIGHTMARE / brutal"][i],"start",i)
 		b.custom_minimum_size.y = 52
@@ -267,7 +272,7 @@ func set_modes(hero_move: bool,spell_mode: int) -> void:
 	frost_button.modulate = Color("a0e9ff") if spell_mode==2 else Color.WHITE
 
 func update_values(gold: int,lives: int,wave: int,kills: int,reactions: int,meteor: float,frost: float,state: String,speed: float,paused: bool,auto: bool) -> void:
-	stats.text = "GOLD %d     LIVES %d     KILLS %d     REACTIONS %d" % [gold,lives,kills,reactions]
+	stats.text = "G %d    HP %d    K %d    RX %d" % [gold,lives,kills,reactions]
 	var n = mini(20,maxi(1,wave if state=="wave" else wave+1))
 	wave_label.text = "%02d / 20  •  %s" % [n,Rules.WAVE_NAMES[n-1]]
 	next_button.text = "Wave running" if state=="wave" else "Start wave %d" % n
@@ -284,3 +289,6 @@ func update_values(gold: int,lives: int,wave: int,kills: int,reactions: int,mete
 		for b in active_buttons:
 			if is_instance_valid(b): b.disabled = gold<int(b.get_meta("cost"))
 		last_gold = gold
+
+func set_mute(value: bool) -> void:
+	mute_button.text = "Muted" if value else "Sound"

@@ -28,6 +28,12 @@ jobs:
           timeout 90 ./godot --headless --path eternal-siege -- --test-siege 2>&1 | tee gameplay.log
           grep -q SIEGE_TEST_OK gameplay.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' gameplay.log; then exit 1; fi
+      - name: Simulate full campaign (balance observation)
+        run: |
+          set -o pipefail
+          timeout 150 ./godot --headless --path eternal-siege -- --campaign-test 2>&1 | tee balance.log
+          grep -q SIEGE_CAMPAIGN_OK balance.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' balance.log; then exit 1; fi
       - name: Export browser game
         run: |
           curl -fL --retry 3 -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz

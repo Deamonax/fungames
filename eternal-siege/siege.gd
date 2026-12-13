@@ -49,22 +49,32 @@ var preview = false
 var preview_dir = ""
 var captured = false
 var notice_timer = 0.0
+var audio: Dictionary = {}
+var last_sound = -1.0
+var muted = false
+var campaign_test = false
+var checkpoint: Dictionary = {}
 
 func _ready() -> void:
 	rng.randomize()
 	test_mode = "--test-siege" in OS.get_cmdline_user_args()
+	campaign_test = "--campaign-test" in OS.get_cmdline_user_args()
 	preview = "--capture-preview" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preview-dir="): preview_dir = arg.trim_prefix("--preview-dir=")
 	_make_world()
+	_setup_audio()
+	_load_checkpoint()
 	if FileAccess.file_exists("user://siege.save"):
 		var f = FileAccess.open("user://siege.save",FileAccess.READ)
 		if f: best = f.get_32()
 	hud = HUD.new()
 	add_child(hud)
 	hud.action.connect(_action)
-	hud.show_menu(best)
-	if test_mode:
+	hud.show_menu(best,not checkpoint.is_empty())
+	if campaign_test:
+		_run_campaign_test.call_deferred()
+	elif test_mode:
 		_run_test.call_deferred()
 	elif preview:
 		start_game(1)
@@ -212,7 +222,13 @@ func _select(i: int) -> void:
 
 func _action(command: String,value: int) -> void:
 	match command:
-		"start": start_game(value)
+		"start":
+			start_game(value)
+			_save_checkpoint()
+		"continue": _restore_checkpoint()
+		"mute":
+			muted = not muted
+			hud.set_mute(muted)
 		"wave": _start_wave()
 		"build": _build(value)
 		"upgrade": _upgrade(value)
@@ -241,7 +257,7 @@ func _action(command: String,value: int) -> void:
 		"auto": auto_wave = not auto_wave
 		"menu":
 			state = "menu"
-			hud.show_menu(best)
+			hud.show_menu(best,not checkpoint.is_empty())
 	_refresh()
 
 func _build(kind: int) -> void:
@@ -253,7 +269,9 @@ func _build(kind: int) -> void:
 	gold -= cost
 	towers[selected] = {"node":art.tower(dynamic,PADS[selected],kind,1,-1),"kind":kind,"level":1,"spec":-1,"cd":0.0,"target":0,"spent":cost}
 	_ring_effect(PADS[selected],0.8,"e9d39b")
+	_play("build")
 	_select(selected)
+	_save_checkpoint()
 
 func _upgrade(spec: int) -> void:
 	if state!="ready" and state!="wave": return
@@ -270,7 +288,9 @@ func _upgrade(spec: int) -> void:
 	t.node.queue_free()
 	t.node = art.tower(dynamic,PADS[selected],t.kind,t.level,t.spec)
 	_ring_effect(PADS[selected],1.0,Rules.TOWERS[t.kind].color)
+	_play("build")
 	_select(selected)
+	_save_checkpoint()
 
 func _sell() -> void:
 	if state!="ready" and state!="wave": return
@@ -280,6 +300,7 @@ func _sell() -> void:
 	t.node.queue_free()
 	towers.erase(selected)
 	_select(selected)
+	_save_checkpoint()
 
 func _range(t: Dictionary) -> float:
 	var r = float(Rules.TOWERS[t.kind].range)+0.23*(t.level-1)
@@ -288,6 +309,7 @@ func _range(t: Dictionary) -> float:
 
 func _start_wave() -> void:
 	if state!="ready" or paused or wave>=20: return
+	_save_checkpoint()
 	wave += 1
 	queue = Rules.wave(wave)
 	spawn_cd = 0.15
@@ -298,6 +320,18 @@ func _start_wave() -> void:
 func _spawn(kind: int,route: int,progress: float = 0.0) -> void:
 	var n = art.enemy(dynamic,kind)
 	var hp = Rules.health(kind,wave,mode)
+	if not campaign_test:
+		var label = Label3D.new()
+		label.name = "Health"
+		label.text = ""
+		label.font_size = 27
+		label.pixel_size = 0.005
+		label.outline_size = 5
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.modulate = Color("c9e6a1")
+		n.add_child(label)
+		label.position.y = 1.65 if kind<8 else 2.45
 	var e = {"node":n,"kind":kind,"route":route,"segment":0,"offset":0.0,"distance":0.0,"hp":hp,"max_hp":hp,"slow":0.0,"burn":0.0,"poison":0,"poison_time":0.0,"shock":0.0,"corrosion":0.0,"phase":false,"heal_cd":0.9}
 	enemies.append(e)
 	_advance(e,progress)
@@ -387,6 +421,7 @@ func _update_enemies(dt: float) -> void:
 		if k==8 and e.phase and e.burn<=0: e.hp = minf(e.max_hp,e.hp+dt*e.max_hp*0.008)
 		_advance(e,float(Rules.FOES[k].speed)*slow*dt*(1.18 if e.phase else 1.0))
 		if not enemies.has(e): continue
+		if campaign_test: continue
 		var body = e.node.get_node("Body")
 		body.position.y = (0.35 if k==7 else 0.0)+absf(sin(clock*7.0+e.distance))*0.075
 		if body.has_node("WingL"):
@@ -430,11 +465,21 @@ func _attack(t: Dictionary,e: Dictionary,damage: float) -> void:
 	var head = t.node.get_node("Head")
 	head.rotation.y = atan2(src.x-end.x,src.z-end.z)
 	_beam(src,end,color)
+	if clock-last_sound>0.14:
+		_play("shot" if k<2 else "magic")
+		last_sound = clock
 	if k==0:
 		_damage(e,damage*(1.3 if t.spec==0 else 1.0),t.spec==0)
 		if t.spec==1:
-			var extra = _target(p,2.3,2,-1)
-			if not extra.is_empty() and extra!=e:
+			var extra: Dictionary = {}
+			var distance = 2.3
+			for other in enemies:
+				if other==e: continue
+				var d = p.distance_to(_p(other.node))
+				if d<distance:
+					distance = d
+					extra = other
+			if not extra.is_empty():
 				_beam(src,_v(_p(extra.node),0.72),color)
 				_damage(extra,damage*0.75)
 	elif k==1:
@@ -448,8 +493,9 @@ func _attack(t: Dictionary,e: Dictionary,damage: float) -> void:
 					_react("SHATTER",_p(other.node),"a8e8ff")
 				_damage(other,power,t.spec==0)
 	elif k==2:
+		var was_slow = e.slow>0
 		e.slow = 3.2 if t.spec==0 else 1.8
-		_damage(e,damage*(1.65 if t.spec==1 else 1.0),true)
+		_damage(e,damage*(1.65 if t.spec==1 and was_slow else 1.0),true)
 	elif k==3:
 		var hit: Array = [e]
 		var count = 2+(2 if t.spec==0 else 0)+(2 if relics.has(0) else 0)
@@ -504,7 +550,13 @@ func _damage(e: Dictionary,amount: float,magic: bool = false) -> void:
 				armor += 0.13
 				break
 	e.hp -= amount*(1.0 if magic else 1.0-minf(0.78,armor))
-	if e.hp<=0: _remove_enemy(e,true)
+	if e.hp<=0:
+		_remove_enemy(e,true)
+	elif not campaign_test and e.node.has_node("Health"):
+		var label: Label3D = e.node.get_node("Health")
+		var bars = clampi(ceili(e.hp/e.max_hp*6),1,6)
+		label.text = "▰".repeat(bars)+"▱".repeat(6-bars)
+		label.modulate = Color("f5bd79") if e.hp<e.max_hp*0.35 else Color("c9e6a1")
 
 func _remove_enemy(e: Dictionary,dead: bool) -> void:
 	if not enemies.has(e): return
@@ -530,12 +582,14 @@ func _cast(p: Vector2) -> void:
 	spell_mode = 0
 	if ability==1 and meteor_cd<=0:
 		meteor_cd = 24.0
+		_play("meteor")
 		_ring_effect(p,2.8,"ff9964")
 		_beam(_v(p,8.0),_v(p,0.4),"ffd38c")
 		for e in enemies.duplicate():
 			if _p(e.node).distance_to(p)<=2.8: _damage(e,110.0+wave*9.0,true)
 	elif ability==2 and frost_cd<=0:
 		frost_cd = 18.0
+		_play("magic")
 		_ring_effect(p,3.5,"8edcff")
 		for e in enemies:
 			if _p(e.node).distance_to(p)<=3.5: e.slow = 5.0
@@ -565,6 +619,8 @@ func _wave_done() -> void:
 		state = "ready"
 		next_wave_cd = 3.0
 		_note("Wave cleared. Prepare your defenses.")
+		_save_checkpoint()
+	_play("build")
 	_refresh()
 
 func _choose_relic(i: int) -> void:
@@ -578,26 +634,32 @@ func _choose_relic(i: int) -> void:
 	state = "ready"
 	next_wave_cd = 3.0
 	hud.show_game()
+	_save_checkpoint()
 	_refresh()
 
 func _finish(won: bool) -> void:
 	state = "ended"
+	if not test_mode and not campaign_test and not preview:
+		checkpoint.clear()
+		if FileAccess.file_exists("user://siege-run.json"): DirAccess.remove_absolute(ProjectSettings.globalize_path("user://siege-run.json"))
 	best = maxi(best,wave if won else wave-1)
-	var f = FileAccess.open("user://siege.save",FileAccess.WRITE)
-	if f: f.store_32(best)
+	if not test_mode and not campaign_test and not preview:
+		var f = FileAccess.open("user://siege.save",FileAccess.WRITE)
+		if f: f.store_32(best)
 	hud.show_end(won,wave,kills,reactions,best)
 
 func _beam(a: Vector3,b: Vector3,color: String) -> void:
-	if effects.size()>120: return
+	if campaign_test or effects.size()>120: return
 	var length = a.distance_to(b)
 	if length<0.03: return
-	var n = art.box(dynamic,(a+b)*0.5,Vector3(0.055,0.055,length),color)
+	var n = art.box(dynamic,(a+b)*0.5,Vector3.ONE,color)
+	n.scale = Vector3(0.055,0.055,length)
 	n.material_override = art.material(color,1.2)
 	n.look_at(b)
 	effects.append({"node":n,"life":0.13,"duration":0.13,"ring":false})
 
 func _ring_effect(p: Vector2,r: float,color: String) -> void:
-	if effects.size()>120: return
+	if campaign_test or effects.size()>120: return
 	var n = art.pillar(dynamic,_v(p,0.10),1.0,1.0,0.025,color,18,0.7)
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -690,3 +752,124 @@ func _run_test() -> void:
 	else:
 		push_error(str(errors))
 		get_tree().quit(1)
+
+func _setup_audio() -> void:
+	for key in ["shot","magic","build","meteor"]:
+		var stream = AudioStreamWAV.new()
+		stream.format = AudioStreamWAV.FORMAT_16_BITS
+		stream.mix_rate = 22050
+		var dur = 0.24 if key=="build" else (0.32 if key=="meteor" else 0.11)
+		var data = PackedByteArray()
+		data.resize(int(dur*22050)*2)
+		for i in range(data.size()/2):
+			var t = float(i)/22050.0
+			var sample = 0.0
+			if key=="shot": sample = (sin(t*TAU*(390-800*t))*0.6+rng.randf_range(-1,1)*0.3)*exp(-t*40)
+			elif key=="magic": sample = sin(t*TAU*(620+2200*t))*0.7*exp(-t*30)
+			elif key=="build": sample = (sin(t*TAU*440)+sin(t*TAU*660))*0.28*exp(-t*9)
+			else: sample = (sin(t*TAU*72)+rng.randf_range(-1,1)*0.7)*0.4*exp(-t*9)
+			data.encode_s16(i*2,int(clampf(sample,-1,1)*28000))
+		stream.data = data
+		var player = AudioStreamPlayer.new()
+		player.stream = stream
+		player.volume_db = -19 if key!="meteor" else -11
+		add_child(player)
+		audio[key] = player
+
+func _play(key: String) -> void:
+	if not muted and not test_mode and not campaign_test and not preview:
+		audio[key].play()
+
+func _save_checkpoint() -> void:
+	if state!="ready" or preview or test_mode or campaign_test: return
+	var saved_towers: Array = []
+	for id in towers:
+		var t = towers[id]
+		saved_towers.append({"pad":id,"kind":t.kind,"level":t.level,"spec":t.spec,"spent":t.spent,"target":t.target})
+	checkpoint = {"version":1,"wave":wave,"gold":gold,"lives":lives,"mode":mode,"kills":kills,"reactions":reactions,"relics":relics.duplicate(),"towers":saved_towers}
+	var f = FileAccess.open("user://siege-run.json",FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(checkpoint))
+
+func _load_checkpoint() -> void:
+	if not FileAccess.file_exists("user://siege-run.json"): return
+	var f = FileAccess.open("user://siege-run.json",FileAccess.READ)
+	if not f: return
+	var saved = JSON.parse_string(f.get_as_text())
+	if saved is Dictionary and saved.get("version",0)==1:
+		checkpoint = saved
+
+func _restore_checkpoint() -> void:
+	if checkpoint.is_empty(): return
+	var data = checkpoint.duplicate(true)
+	start_game(clampi(int(data.get("mode",1)),0,2))
+	wave = clampi(int(data.get("wave",0)),0,19)
+	gold = maxi(0,int(data.get("gold",280)))
+	lives = clampi(int(data.get("lives",20)),1,20)
+	kills = maxi(0,int(data.get("kills",0)))
+	reactions = maxi(0,int(data.get("reactions",0)))
+	for id in data.get("relics",[]):
+		if int(id)>=0 and int(id)<Rules.RELICS.size() and not relics.has(int(id)): relics.append(int(id))
+	for t in data.get("towers",[]):
+		var id = int(t.get("pad",-1))
+		var k = int(t.get("kind",-1))
+		if id<0 or id>=PADS.size() or k<0 or k>=Rules.TOWERS.size() or towers.has(id): continue
+		var lv = clampi(int(t.get("level",1)),1,3)
+		var spec = clampi(int(t.get("spec",-1)),-1,1)
+		towers[id] = {"node":art.tower(dynamic,PADS[id],k,lv,spec),"kind":k,"level":lv,"spec":spec,"cd":0.0,"target":clampi(int(t.get("target",0)),0,2),"spent":maxi(0,int(t.get("spent",Rules.TOWERS[k].cost)))}
+	_note("Checkpoint restored / next wave ready")
+	_refresh()
+
+func _run_campaign_test() -> void:
+	set_physics_process(false)
+	rng.seed = 371
+	start_game(1)
+	var order = [5,3,6,12,11,2,1,7,9,13,0,8,4,10]
+	var kinds = [0,2,3,1,4,5,0,2,3,1,4,5,0,2]
+	var steps = 0
+	while state!="ended" and steps<16000:
+		if state=="ready":
+			for i in range(order.size()):
+				if not towers.has(order[i]) and gold>=Rules.TOWERS[kinds[i]].cost:
+					selected = order[i]
+					_build(kinds[i])
+			for i in order:
+				if towers.has(i) and towers[i].level<3 and gold>=Rules.upgrade_cost(towers[i].kind,towers[i].level):
+					selected = i
+					_upgrade(0 if towers[i].level==2 else -1)
+			_start_wave()
+		elif state=="relic":
+			_choose_relic(0)
+		elif state=="wave":
+			clock += 0.16
+			meteor_cd = maxf(0,meteor_cd-0.16)
+			frost_cd = maxf(0,frost_cd-0.16)
+			spawn_cd -= 0.16
+			if spawn_cd<=0 and not queue.is_empty():
+				var item = queue.pop_front()
+				_spawn(item.kind,item.route)
+				spawn_cd = maxf(0.30,0.86-wave*0.020)
+			_update_enemies(0.16)
+			_update_towers(0.16)
+			_hero_attack(0.16)
+			if not enemies.is_empty():
+				var target = _p(enemies[0].node)
+				hero_goal = target
+				hero.position = hero.position.move_toward(_v(hero_goal),0.8)
+				if meteor_cd<=0 and enemies.size()>=4:
+					spell_mode = 1
+					_cast(target)
+				if frost_cd<=0 and enemies.size()>=3:
+					spell_mode = 2
+					_cast(target)
+			if lives<=0: _finish(false)
+			elif enemies.is_empty() and queue.is_empty():
+				print("BALANCE wave=%d lives=%d gold=%d towers=%d" % [wave,lives,gold,towers.size()])
+				_wave_done()
+		steps += 1
+		if steps%60==0: await get_tree().process_frame
+	if state!="ended":
+		push_error("Campaign did not terminate")
+		get_tree().quit(1)
+	else:
+		print("SIEGE_CAMPAIGN_OK wave=%d lives=%d kills=%d" % [wave,lives,kills])
+		get_tree().quit(0)
