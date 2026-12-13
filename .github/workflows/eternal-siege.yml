@@ -1,0 +1,79 @@
+name: Eternal Siege Web build
+on:
+  push:
+    paths:
+      - 'eternal-siege/**'
+      - '.github/workflows/eternal-siege.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.4.1
+        run: |
+          curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.4.1-stable_linux.x86_64 godot
+          chmod +x godot
+      - name: Import scripts
+        run: |
+          set -o pipefail
+          ./godot --headless --path eternal-siege --editor --import --quit 2>&1 | tee import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' import.log; then exit 1; fi
+      - name: Gameplay regression
+        run: |
+          set -o pipefail
+          timeout 90 ./godot --headless --path eternal-siege -- --test-siege 2>&1 | tee gameplay.log
+          grep -q SIEGE_TEST_OK gameplay.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' gameplay.log; then exit 1; fi
+      - name: Export browser game
+        run: |
+          curl -fL --retry 3 -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          unzip -q templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv templates "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$PWD/web"
+          ./godot --headless --path eternal-siege --export-release Web "$PWD/web/index.html"
+          test -s web/index.html
+          test -s web/index.wasm
+          test -s web/index.pck
+          touch web/.nojekyll
+          zip -qr eternal-siege-web.zip web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eternal-siege-web
+          path: web/
+          include-hidden-files: true
+      - name: Capture actual game viewport
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          mkdir -p preview
+          set -o pipefail
+          timeout 90 xvfb-run -a -s '-screen 0 1600x1000x24' ./godot --path eternal-siege --resolution 1280x800 --audio-driver Dummy -- --capture-preview "--preview-dir=$PWD/preview" 2>&1 | tee preview.log
+          test -s preview/eternal-siege.png
+          if grep -E 'SCRIPT ERROR|Parse Error|Shader compilation failed' preview.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eternal-siege-preview
+          path: preview/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
