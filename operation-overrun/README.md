@@ -1,4 +1,4 @@
-# Operation Overrun | 0.5.1 — Preview and articulated asset pass
+# Operation Overrun | 0.5.2 — Preview and articulated asset pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -84,3 +84,7 @@ Combat QA: `godot --headless --path . -- --combat-test` tests large-squad casual
 ## 0.5.1
 
 Red attack warnings are now unshaded to preserve color. Simultaneous arsenal crate rewards no longer change the selected weapon while the player is choosing an upgrade. Editable Blender source goes into assets/blender_source/ (ignored by Godot), and GLB runtime models into assets/generated/. Windows builds can use procedural fallbacks if Blender generation fails; the packaged runtime has a separate startup check.
+
+## 0.5.2 — Arsenal hotfix
+
+Fixes the upgrade choice array type mismatch that could leave combat paused without a choice menu. Explicitly populates the typed array, binds button indices, and enters the paused choice state only after the menu is created. Regression test `--arsenal-test` shoots real arsenal crates, presses the actual upgrade buttons, checks combat resumes and exercises timed requisitions over eight cycles. Runs on source, generated-asset source, and the packaged Windows executable.

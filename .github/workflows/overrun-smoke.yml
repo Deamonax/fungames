@@ -34,6 +34,12 @@ jobs:
           timeout 60 ./godot --headless --path operation-overrun -- --combat-test 2>&1 | tee combat.log
           grep -q OVERRUN_COMBAT_OK combat.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' combat.log; then exit 1; fi
+      - name: Regression test arsenal crate and timed upgrade UI
+        run: |
+          set -o pipefail
+          timeout 90 ./godot --headless --path operation-overrun -- --arsenal-test 2>&1 | tee arsenal.log
+          grep -q OVERRUN_ARSENAL_OK arsenal.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' arsenal.log; then exit 1; fi
   visual-preview:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -84,11 +90,11 @@ jobs:
           test -s operation-overrun/assets/generated/vanguard_rig.glb
           test -s operation-overrun/assets/generated/hostile_rig.glb
       - name: Package complete editable project
-        run: zip -qr operation-overrun-v0.5.1.zip operation-overrun -x '*/.godot/*' '*.blend1'
+        run: zip -qr operation-overrun-v0.5.2.zip operation-overrun -x '*/.godot/*' '*.blend1'
       - uses: actions/upload-artifact@v4
         with:
-          name: operation-overrun-v0.5.1-source
-          path: operation-overrun-v0.5.1.zip
+          name: operation-overrun-v0.5.2-source
+          path: operation-overrun-v0.5.2.zip
   windows-build:
     needs: [blender-assets, smoke]
     if: ${{ always() && needs.smoke.result == 'success' }}
@@ -99,11 +105,11 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.blender-assets.result == 'success'
         with:
-          name: operation-overrun-v0.5.1-source
+          name: operation-overrun-v0.5.2-source
           path: generated-package
       - name: Include generated Blender assets
         if: needs.blender-assets.result == 'success'
-        run: unzip -oq generated-package/operation-overrun-v0.5.1.zip
+        run: unzip -oq generated-package/operation-overrun-v0.5.2.zip
       - name: Install Godot and export templates
         run: |
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
@@ -122,9 +128,31 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' export-import.log; then exit 1; fi
           timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee export-smoke.log
           grep -q OVERRUN_SMOKE_OK export-smoke.log
+          timeout 90 ./godot --headless --path operation-overrun -- --arsenal-test 2>&1 | tee export-arsenal.log
+          grep -q OVERRUN_ARSENAL_OK export-arsenal.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' export-smoke.log export-arsenal.log; then exit 1; fi
           ./godot --headless --path operation-overrun --export-release "Windows Desktop" "$PWD/dist/OperationOverrun.exe"
           test -s dist/OperationOverrun.exe
       - uses: actions/upload-artifact@v4
         with:
           name: operation-overrun-windows
           path: dist/
+  windows-regression:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: operation-overrun-windows
+          path: dist
+      - name: Run arsenal regression in packaged Windows executable
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "arsenal-windows.log"
+          $p = Start-Process -FilePath "$PWD/dist/OperationOverrun.exe" -ArgumentList @("--headless","--log-file",('"' + $log + '"'),"--","--arsenal-test") -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Arsenal regression timed out" }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Windows regression failed: $($p.ExitCode)" }
+          if (-not (Select-String -Path $log -Pattern "OVERRUN_ARSENAL_OK" -Quiet)) { throw "Missing regression success marker" }
+          if (Select-String -Path $log -Pattern "SCRIPT ERROR|Parse Error|Failed to load script" -Quiet) { throw "Script error detected" }

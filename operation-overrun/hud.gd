@@ -224,10 +224,14 @@ func update_stats(count: int,weapon: String,damage: float,kills: int,score: int,
 	boss.value = maxf(0.0,boss_hp)
 
 func show_choices(choices: Array[Dictionary]) -> void:
+	pause_button.hide()
 	_panel("FIELD REQUISITION","CHOOSE YOUR UPGRADE","Combat paused. Choose one upgrade to continue.")
 	for i in range(choices.size()):
 		var c = choices[i]
 		var b = _button(str(c.name)+"  /  "+str(c.desc))
 		b.custom_minimum_size.y = 42
 		stack.add_child(b)
-		b.pressed.connect(func(): upgrade_requested.emit(i))
+		b.pressed.connect(_emit_upgrade.bind(i))
+
+func _emit_upgrade(index: int) -> void:
+	upgrade_requested.emit(index)

@@ -51,11 +51,13 @@ var cadence_level = 0
 var pending_choices: Array[int] = []
 var boss_count = 0
 var combat_test = false
+var arsenal_test = false
 
 func _ready() -> void:
 	rng.randomize()
 	smoke_test = "--smoke-test" in OS.get_cmdline_user_args()
 	combat_test = "--combat-test" in OS.get_cmdline_user_args()
+	arsenal_test = "--arsenal-test" in OS.get_cmdline_user_args()
 	capture_preview = "--capture-preview" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preview-dir="):
@@ -70,8 +72,11 @@ func _ready() -> void:
 	hud.difficulty_requested.connect(_set_difficulty)
 	hud.upgrade_requested.connect(_choose_upgrade)
 	hud.show_menu(best)
-	if smoke_test or capture_preview or combat_test:
+	if smoke_test or capture_preview or combat_test or arsenal_test:
 		start_game()
+	if arsenal_test:
+		_run_arsenal_test.call_deferred()
+		return
 	if combat_test:
 		_run_combat_test()
 		return
@@ -652,7 +657,7 @@ func _setup_audio() -> void:
 		audio[type] = player
 
 func _play(type: String) -> void:
-	if not smoke_test and not capture_preview:
+	if not smoke_test and not capture_preview and not arsenal_test and not combat_test:
 		audio[type].play()
 
 func _capture_frame() -> void:
@@ -684,16 +689,27 @@ func _damage_upgrade() -> void:
 
 func _offer_upgrade(arsenal: bool = false) -> void:
 	if status!="playing": return
-	status = "choosing"
 	var pool: Array[int] = []
 	for i in range(WEAPONS.size()):
 		if i!=weapon_tier: pool.append(i)
 	pool.shuffle()
-	pending_choices = [pool[0],pool[1],pool[2]] if arsenal else [pool[0],8+rng.randi_range(0,1),10+rng.randi_range(0,1)]
+	# Preserve Array[int] typing. A conditional array literal can produce an
+	# untyped Array at runtime, leaving the game frozen in choosing state.
+	pending_choices.clear()
+	pending_choices.append(pool[0])
+	if arsenal:
+		pending_choices.append(pool[1])
+		pending_choices.append(pool[2])
+	else:
+		pending_choices.append(8+rng.randi_range(0,1))
+		pending_choices.append(10+rng.randi_range(0,1))
 	var choices: Array[Dictionary] = []
 	for id in pending_choices:
 		choices.append(Rules.upgrade_info(id))
+	if choices.size()!=3: return
+	drag = false
 	hud.show_choices(choices)
+	status = "choosing"
 
 func _choose_upgrade(index: int) -> void:
 	if status!="choosing" or index<0 or index>=pending_choices.size(): return
@@ -765,6 +781,72 @@ func _run_combat_test() -> void:
 	if damage_boost<=original or damage_boost>=1.66: errors.append("Damage cap failed")
 	if errors.is_empty():
 		print("OVERRUN_COMBAT_OK")
+		get_tree().quit(0)
+	else:
+		push_error(str(errors))
+		get_tree().quit(1)
+
+func _run_arsenal_test() -> void:
+	# Do not use smoke/combat flags here: they bypass the interactive arsenal.
+	set_physics_process(false)
+	rng.seed = 42051
+	var errors: Array[String] = []
+	for round_index in range(8):
+		start_game()
+		_add_soldiers(9)
+		_formation(1.0)
+		_spawn_crates()
+		var arsenal: Dictionary = {}
+		for c in crates:
+			if c.kind==1:
+				arsenal = c
+				c.node.position = Vector3(0,0,-4.0)
+				c.hp = 1.0
+			else:
+				c.node.position.z = -60.0
+		if arsenal.is_empty():
+			errors.append("No arsenal crate")
+			break
+		_fire()
+		if status!="choosing" or pending_choices.size()!=3 or crates.has(arsenal):
+			errors.append("Arsenal shots did not open a valid upgrade menu")
+			break
+		var offered: Array[int] = pending_choices.duplicate()
+		if offered.has(weapon_tier) or offered[0]==offered[1] or offered[1]==offered[2] or offered[0]==offered[2]:
+			errors.append("Arsenal offers invalid or duplicate weapons")
+			break
+		var buttons: Array[Button] = []
+		for child in hud.stack.get_children():
+			if child is Button: buttons.append(child)
+		if buttons.size()!=3:
+			errors.append("Arsenal UI missing choices")
+			break
+		var index = round_index%3
+		var wanted = offered[index]
+		buttons[index].pressed.emit()
+		if status!="playing" or weapon_tier!=wanted or not pending_choices.is_empty():
+			errors.append("Weapon button did not resume combat")
+			break
+		if is_instance_valid(hud.overlay):
+			errors.append("Upgrade overlay did not close")
+			break
+		_spawn_enemy(0,-6,0)
+		var hp_before = enemies[0].hp
+		_fire()
+		if enemies.size()>0 and enemies[0].hp>=hp_before:
+			errors.append("Combat did not resume after arsenal")
+			break
+		_offer_upgrade(false)
+		if status!="choosing" or pending_choices.size()!=3:
+			errors.append("Timed requisition did not open")
+			break
+		_choose_upgrade(1)
+		if status!="playing":
+			errors.append("Timed requisition did not resume")
+			break
+		await get_tree().process_frame
+	if errors.is_empty():
+		print("OVERRUN_ARSENAL_OK: 8 crate destruction and selection cycles")
 		get_tree().quit(0)
 	else:
 		push_error(str(errors))
