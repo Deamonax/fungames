@@ -541,10 +541,12 @@ func _reward(c: Dictionary) -> void:
 		_add_soldiers(c.value)
 		_notice("+%d RECRUITS" % c.value)
 	elif c.kind==1:
-		if status=="playing" and not smoke_test and not capture_preview and not combat_test:
+		if smoke_test or capture_preview or combat_test:
+			_set_weapon((weapon_tier+1)%WEAPONS.size())
+		elif status=="playing":
 			_offer_upgrade(true)
 		else:
-			_set_weapon((weapon_tier+1)%WEAPONS.size())
+			_damage_upgrade()
 	else:
 		_damage_upgrade()
 		_notice("FIREPOWER IMPROVED")

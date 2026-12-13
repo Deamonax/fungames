@@ -174,7 +174,10 @@ func danger_zone(parent: Node3D,at: Vector3,radius: float) -> Node3D:
 	torus.rings = 32
 	torus.ring_segments = 6
 	outline.mesh = torus
-	outline.material_override = mat("ff4a42",0,2.6)
+	var outline_mat = StandardMaterial3D.new()
+	outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_mat.albedo_color = Color("ff453d")
+	outline.material_override = outline_mat
 	root.add_child(outline)
 	outline.scale.y = 0.25
 	var fill = MeshInstance3D.new()
@@ -188,7 +191,7 @@ func danger_zone(parent: Node3D,at: Vector3,radius: float) -> Node3D:
 	var material = StandardMaterial3D.new()
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0,0.13,0.08,0.32)
+	material.albedo_color = Color(1.0,0.10,0.06,0.46)
 	fill.material_override = material
 	root.add_child(fill)
 	fill.scale = Vector3(0.01,1,0.01)

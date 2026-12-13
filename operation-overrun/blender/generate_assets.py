@@ -10,6 +10,9 @@ from mathutils import Vector
 PROJECT = Path(__file__).resolve().parents[1]
 OUT = PROJECT / "assets" / "generated"
 OUT.mkdir(parents=True, exist_ok=True)
+SOURCE = PROJECT / "assets" / "blender_source"
+SOURCE.mkdir(parents=True, exist_ok=True)
+(SOURCE / ".gdignore").touch()
 
 def clear():
     bpy.ops.object.select_all(action="SELECT")
@@ -113,7 +116,7 @@ def crate():
 
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (name+".blend")))
+    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / (name+".blend")))
     bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")),export_format="GLB")
 
 def armored_wreck():

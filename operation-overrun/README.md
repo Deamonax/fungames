@@ -1,4 +1,4 @@
-# Operation Overrun | 0.5.0 — Preview and articulated asset pass
+# Operation Overrun | 0.5.1 — Preview and articulated asset pass
 
 A playable-source vertical slice of a squad-building 3D arcade shooter.
 
@@ -80,3 +80,7 @@ Adjusted the lighting after inspecting the actual v0.3 screenshot, added facade 
 Select Recruit, Veteran, Nightmare or Apocalypse. Steer with A/D, arrow keys or drag. Auto-fire is unchanged. Arsenal crates and timed field requisitions offer choices that pause combat. Eight selectable weapon families include scatter, rocket area damage, burning, chain arcs, piercing and slowing. Red ground markers warn of imminent attacks; move out of the radius. Eight original creature silhouettes plus the siege machine, recurring bosses, armor resistance and increasing enemy pressure. Recruitment and damage stacking now have diminishing returns. Weapon selection currently applies to the whole squad. Monster models are articulated procedural meshes, not fully skinned Blender models. Visuals, difficulty and end-to-end progression require playtesting.
 
 Combat QA: `godot --headless --path . -- --combat-test` tests large-squad casualties, recruitment scaling, weapon switching, enemy creation, freezing, and damage limits. Smoke tests alone are not proof of game balance.
+
+## 0.5.1
+
+Red attack warnings are now unshaded to preserve color. Simultaneous arsenal crate rewards no longer change the selected weapon while the player is choosing an upgrade. Editable Blender source goes into assets/blender_source/ (ignored by Godot), and GLB runtime models into assets/generated/. Windows builds can use procedural fallbacks if Blender generation fails; the packaged runtime has a separate startup check.

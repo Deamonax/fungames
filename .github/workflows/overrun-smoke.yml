@@ -84,36 +84,26 @@ jobs:
           test -s operation-overrun/assets/generated/vanguard_rig.glb
           test -s operation-overrun/assets/generated/hostile_rig.glb
       - name: Package complete editable project
-        run: zip -qr operation-overrun-v0.5.zip operation-overrun -x '*/.godot/*' '*.blend1'
+        run: zip -qr operation-overrun-v0.5.1.zip operation-overrun -x '*/.godot/*' '*.blend1'
       - uses: actions/upload-artifact@v4
         with:
-          name: operation-overrun-v0.5-source
-          path: operation-overrun-v0.5.zip
-      - name: Install Godot
-        run: |
-          curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
-          unzip -q godot.zip
-          mv Godot_v4.4.1-stable_linux.x86_64 godot
-          chmod +x godot
-      - name: Validate imported Blender models
-        run: |
-          set -o pipefail
-          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee asset-import.log
-          timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee asset-smoke.log
-          grep -q OVERRUN_SMOKE_OK asset-smoke.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' asset-import.log asset-smoke.log; then exit 1; fi
+          name: operation-overrun-v0.5.1-source
+          path: operation-overrun-v0.5.1.zip
   windows-build:
-    needs: blender-assets
+    needs: [blender-assets, smoke]
+    if: ${{ always() && needs.smoke.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: needs.blender-assets.result == 'success'
         with:
-          name: operation-overrun-v0.5-source
+          name: operation-overrun-v0.5.1-source
           path: generated-package
-      - name: Include validated Blender assets
-        run: unzip -oq generated-package/operation-overrun-v0.5.zip
+      - name: Include generated Blender assets
+        if: needs.blender-assets.result == 'success'
+        run: unzip -oq generated-package/operation-overrun-v0.5.1.zip
       - name: Install Godot and export templates
         run: |
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
@@ -127,7 +117,11 @@ jobs:
       - name: Export Windows game
         run: |
           mkdir -p "$PWD/dist"
-          ./godot --headless --path operation-overrun --editor --import --quit
+          set -o pipefail
+          ./godot --headless --path operation-overrun --editor --import --quit 2>&1 | tee export-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' export-import.log; then exit 1; fi
+          timeout 40 ./godot --headless --path operation-overrun -- --smoke-test 2>&1 | tee export-smoke.log
+          grep -q OVERRUN_SMOKE_OK export-smoke.log
           ./godot --headless --path operation-overrun --export-release "Windows Desktop" "$PWD/dist/OperationOverrun.exe"
           test -s dist/OperationOverrun.exe
       - uses: actions/upload-artifact@v4
