@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {GameModel,TOWERS,PADS,ROUTES,FOES,wavePlan,towerStats,MAX_WAVE,dist} from "../src/model.mjs";
 test("road geometry and bosses",()=>{
  for(const r of ROUTES){assert.ok(r.length>100);assert.ok(r.at(-1).d>1100);assert.ok(r.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.d)));}
- assert.equal(PADS.length,36);for(let n=1;n<=MAX_WAVE;n++)assert.ok(wavePlan(n).length>=13);
+ assert.equal(PADS.length,36);for(const p of PADS){assert.ok(Math.min(...ROUTES.flat().map(q=>dist(p,q)))>=40,"pad overlaps road");}for(let n=1;n<=MAX_WAVE;n++)assert.ok(wavePlan(n).length>=13);
  assert.equal(wavePlan(8).filter(x=>x.kind===8).length,1);assert.equal(wavePlan(24).filter(x=>x.kind===9).length,1);
 });
 test("economy and mutually exclusive tower paths",()=>{

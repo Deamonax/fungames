@@ -107,7 +107,12 @@ class Wardens extends Phaser.Scene{
   this.padSprites=PADS.map(p=>this.add.image(p.x,p.y,"pad").setDisplaySize(60,32).setDepth(-10));
   this.range=this.add.graphics().setDepth(-8);this.statusGraphics=this.add.graphics().setDepth(2000);this.fxGraphics=this.add.graphics().setDepth(2001);
   this.heroSprite=this.add.image(300,290,"hero").setDisplaySize(67,73).setOrigin(.5,.90).setDepth(380).setVisible(false);
-  this.input.on("pointerdown",p=>this.tap(p.x,p.y));
+  this.zoomed=false;this.dragStart=null;
+  this.input.on("pointerdown",p=>{this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY};});
+  this.input.on("pointermove",p=>{if(!this.zoomed||!p.isDown||!this.dragStart)return;const d=this.dragStart,c=this.cameras.main;c.scrollX=d.sx-(p.x-d.x)/c.zoom;c.scrollY=d.sy-(p.y-d.y)/c.zoom;});
+  this.input.on("pointerup",p=>{if(!this.dragStart)return;const d=this.dragStart;this.dragStart=null;if(Math.hypot(p.x-d.x,p.y-d.y)>12)return;const q=this.cameras.main.getWorldPoint(p.x,p.y);this.tap(q.x,q.y);});
+  const zoomButton=document.createElement("button");zoomButton.id="zoom";zoomButton.textContent="＋";zoomButton.title="Zoom battlefield; drag to pan";zoomButton.setAttribute("aria-label","Zoom battlefield");$("speed").parentElement.insertBefore(zoomButton,$("speed"));
+  zoomButton.onclick=()=>{this.zoomed=!this.zoomed;const c=this.cameras.main;c.setBounds(0,0,WIDTH,HEIGHT);c.setZoom(this.zoomed?1.45:1);c.centerOn(selected>=0?PADS[selected].x:WIDTH/2,selected>=0?PADS[selected].y:HEIGHT/2);if(!this.zoomed)c.setScroll(0,0);zoomButton.textContent=this.zoomed?"−":"＋";if(this.zoomed)toast("Drag the battlefield to explore. Tap − for the full map.");};
   $("boot").hidden=true;showMenu();window.__realmReady=true;
  }
  tap(x,y){
@@ -123,7 +128,7 @@ class Wardens extends Phaser.Scene{
  }
  resetVisuals(){
   for(const s of this.enemySprites.values())s.destroy();for(const s of this.towerSprites.values())s.destroy();
-  this.enemySprites.clear();this.towerSprites.clear();this.fx=[];for(const l of this.labels){this.tweens.killTweensOf(l);l.destroy();}this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;
+  this.enemySprites.clear();this.towerSprites.clear();this.fx=[];for(const l of this.labels){this.tweens.killTweensOf(l);l.destroy();}this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;if(this.zoomed){this.zoomed=false;this.cameras.main.setZoom(1).setScroll(0,0);if($("zoom"))$("zoom").textContent="＋";}
  }
  update(_,delta){
   if(!model||menu)return;

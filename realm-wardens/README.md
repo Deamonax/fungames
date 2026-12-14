@@ -18,3 +18,6 @@ npm run test:browser
 Host the contents of dist/ on any static host. Phaser is vendored into the build; the game requires no CDN, backend or native executable. Checkpoints replay the last started wave from the beginning. Browser QA uses actual clicks and mobile-sized WebKit, not physical iPhone hardware. Simulation outcomes are balance observations, not proof of enjoyment.
 
 The current scope is one complete chapter, not an entire commercial campaign.
+
+## Classic campaign update
+36 pre-approved construction sites, winding roads with a second branch, 24 waves, six towers, 12 specializations, more tactical pressure, and longer encounters. The Storm and Arcane towers offer chain attacks and armor/shield breaking. The map and tower art are original SVG illustrations. Optional zoom and drag controls help smaller screens. Old checkpoint saves are deliberately kept separate because their tower indices refer to the former map.
