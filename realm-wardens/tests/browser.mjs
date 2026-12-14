@@ -21,7 +21,7 @@ async function check(browserType,name,options){
  try{
   await page.goto(url);await page.waitForFunction(()=>window.__realmReady===true,null,{timeout:30000});
   await page.getByRole("button",{name:/Veteran/}).click();
-  await page.waitForFunction(()=>window.__realmQA.state?.gold===300);
+  await page.waitForFunction(()=>window.__realmQA.state?.gold===400);
   const canvas=page.locator("#board canvas");
   async function tap(x,y){
    const b=await canvas.boundingBox();const px=b.x+x/1200*b.width,py=b.y+y/680*b.height;
@@ -32,8 +32,8 @@ async function check(browserType,name,options){
    await page.locator('[data-tower="'+kind+'"]').click();
    await page.waitForFunction(([p,k])=>window.__realmQA.state.towers[p]?.kind===k,[pad,kind]);
   }
-  await build(4,0);await build(3,1);await build(6,2);
-  assert.equal(await page.evaluate(()=>window.__realmQA.state.gold),5);
+  await build(0,0);await build(1,1);await build(2,2);
+  assert.equal(await page.evaluate(()=>window.__realmQA.state.gold),105);
   await page.locator("#start-wave").click();
   await page.waitForFunction(()=>window.__realmQA.state.wave===1);
   await page.locator("#speed").click();await page.locator("#speed").click();
@@ -42,17 +42,17 @@ async function check(browserType,name,options){
   await page.waitForTimeout(3800);
   await page.screenshot({path:"preview/"+name+"-gameplay.png"});
   await page.locator("#pause").click();await page.getByRole("button",{name:"Resume",exact:true}).click();
-  await page.waitForFunction(()=>window.__realmQA.state.state==="ready"||window.__realmQA.state.state==="lost",null,{timeout:35000});
+  await page.waitForFunction(()=>window.__realmQA.state.state==="ready"||window.__realmQA.state.state==="lost",null,{timeout:65000});
   const state=await page.evaluate(()=>window.__realmQA.state);
   assert.equal(state.state,"ready","Wave one should be survivable");
   assert.ok(state.kills>0);
-  let p=await page.evaluate(()=>window.__realmQA.pads[4]);await tap(p.x,p.y);
+  let p=await page.evaluate(()=>window.__realmQA.pads[0]);await tap(p.x,p.y);
   await page.getByRole("button",{name:/Upgrade to II/}).click();
-  await page.waitForFunction(()=>window.__realmQA.state.towers[4]?.level===2);
+  await page.waitForFunction(()=>window.__realmQA.state.towers[0]?.level===2);
   await page.screenshot({path:"preview/"+name+"-upgrade.png"});
   await page.reload();await page.waitForFunction(()=>window.__realmReady===true);
   await page.getByRole("button",{name:"Continue saved battle"}).click();
-  await page.waitForFunction(()=>window.__realmQA.state.towers[4]?.level===2);
+  await page.waitForFunction(()=>window.__realmQA.state.towers[0]?.level===2);
   assert.equal(await page.evaluate(()=>window.__realmQA.state.wave),1);
   assert.deepEqual(errors,[]);
   console.log("BROWSER_OK",name,JSON.stringify(state));

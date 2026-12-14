@@ -104,3 +104,9 @@ button small{display:block;font:600 10px/1.1 Arial,sans-serif;color:var(--muted)
  #portrait-hint button{min-width:30px;min-height:28px;padding:0}
  .modal-buttons{grid-template-columns:1fr}.modal-card .relic-grid{grid-template-columns:1fr}.relic-card{min-height:65px;flex-direction:row;text-align:left}.relic-card img{height:42px;width:42px}.modal-card{padding:20px 14px}
 }
+
+/* More compact battlefield HUD; six shop choices scroll on narrow screens. */
+#choices{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#ad9e72 #263e38;overscroll-behavior-x:contain}
+.tower-card{flex:1 0 78px}.tower-card img{width:30px;height:40px}.tower-card .role{font-size:9px}
+@media (max-height:520px) and (orientation:landscape){.tower-card{flex:1 0 63px}.tower-card img{width:21px;height:29px}#dock{padding:3px}#choices{min-height:42px}}
+@media (orientation:portrait){.tower-card{flex:1 0 57px}.tower-card img{width:25px;height:30px}}

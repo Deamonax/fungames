@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {GameModel,TOWERS,PADS,ROUTES,FOES,wavePlan,towerStats,MAX_WAVE,dist} from "../src/model.mjs";
 test("road geometry and bosses",()=>{
  for(const r of ROUTES){assert.ok(r.length>100);assert.ok(r.at(-1).d>1100);assert.ok(r.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.d)));}
- assert.equal(PADS.length,12);for(let n=1;n<=MAX_WAVE;n++)assert.ok(wavePlan(n).length>=13);
- assert.equal(wavePlan(6).filter(x=>x.kind===8).length,1);assert.equal(wavePlan(12).filter(x=>x.kind===9).length,1);
+ assert.equal(PADS.length,36);for(let n=1;n<=MAX_WAVE;n++)assert.ok(wavePlan(n).length>=13);
+ assert.equal(wavePlan(8).filter(x=>x.kind===8).length,1);assert.equal(wavePlan(24).filter(x=>x.kind===9).length,1);
 });
 test("economy and mutually exclusive tower paths",()=>{
- const g=new GameModel(7);assert.equal(g.build(0,0),true);assert.equal(g.gold,215);assert.equal(g.build(0,1),false);
+ const g=new GameModel(7);assert.equal(g.build(0,0),true);assert.equal(g.gold,315);assert.equal(g.build(0,1),false);
  assert.equal(g.upgrade(0),true);assert.equal(g.upgrade(0,-1),false);g.gold=200;assert.equal(g.upgrade(0,0),true);assert.equal(g.towers[0].spec,0);
  assert.equal(g.upgrade(0,1),false);assert.ok(towerStats(g.towers[0],[]).range>200);assert.equal(g.sell(0),true);assert.equal(g.towers[0],null);
 });
@@ -20,25 +20,25 @@ test("elemental reactions",()=>{
  assert.ok(events.some(e=>e.name==="STEAM"));assert.ok(v.weaken>0);assert.equal(g.reactions,3);
 });
 test("boss telegraph, interrupt, shield phases and gate loss",()=>{
- const g=new GameModel(9);g.wave=12;g.state="wave";g.gold=500;g.build(1,0);
+ const g=new GameModel(9);g.wave=24;g.state="wave";g.gold=500;g.build(1,0);
  let e=g.spawn(9,0,460);e.x=PADS[1].x;e.y=PADS[1].y;e.ability=0;
  g.boss(e,.1);assert.ok(g.hazards.length===1);assert.equal(g.castLightning(e.x,e.y),true);assert.equal(g.hazards[0].cancel,true);
- e.hp=e.maxHp*.6;g.boss(e,.1);assert.equal(e.phase,1);assert.equal(e.shield,5);
- g.lightning=0;g.castLightning(e.x,e.y);assert.equal(e.shield,4);
+ e.hp=e.maxHp*.6;g.boss(e,.1);assert.equal(e.phase,1);assert.equal(e.shield,4);
+ g.lightning=0;g.castLightning(e.x,e.y);assert.equal(e.shield,3);
  e.d=ROUTES[0].at(-1).d-1;g.step(.1);assert.equal(g.state,"lost");
 });
 test("relic choices and wave checkpoint restore",()=>{
- const g=new GameModel(9);g.build(0,0);g.wave=3;g.state="wave";g.queue=[];g.enemies=[];g.step(.01);
+ const g=new GameModel(9);g.build(0,0);g.wave=4;g.state="wave";g.queue=[];g.enemies=[];g.step(.01);
  assert.equal(g.state,"relic");assert.equal(g.offers.length,3);assert.equal(g.chooseRelic(g.offers[0]),true);assert.equal(g.state,"ready");
- const h=GameModel.restore(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(h.wave,3);assert.equal(h.gold,g.gold);assert.deepEqual(h.relics,g.relics);assert.equal(h.towers[0].kind,0);
+ const h=GameModel.restore(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(h.wave,4);assert.equal(h.gold,g.gold);assert.deepEqual(h.relics,g.relics);assert.equal(h.towers[0].kind,0);
 });
 function simulate(mode,style,active=true){
- const g=new GameModel(5381,mode),order=[4,3,6,9,7,1,10,5,0,8,11,2],kinds=style===0?[0,1,2,3,0,2,1,3,0,2,1,3]:[0,2,3,1,1,0,2,3,0,1,3,2];
+ const g=new GameModel(5381,mode),order=[0,1,2,3,4,5,10,11,12,13,14,15,20,21,23,24,27,6,7,8,9,16,17,18,19,22,25,26,28,29,30,31,32,33,34,35],kinds=order.map((_,i)=>(i+(style===0?0:1))%6);
  let ticks=0;
- while(!["won","lost"].includes(g.state)&&ticks<26000){
+ while(!["won","lost"].includes(g.state)&&ticks<85000){
   if(g.state==="ready"){
    for(let j=0;j<order.length;j++){
-    const i=order[j];if(j>2+g.wave&&g.wave<8)break;
+    const i=order[j];if(j>3+g.wave*2&&g.wave<16)break;
     if(!g.towers[i])g.build(i,kinds[j]);
    }
    for(const i of order){const t=g.towers[i];if(t&&t.level<3)g.upgrade(i,t.kind===1?0:t.kind===2?0:1);}

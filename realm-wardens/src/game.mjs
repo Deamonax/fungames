@@ -1,9 +1,9 @@
 import {GameModel,TOWERS,FOES,RELICS,PADS,WIDTH,HEIGHT,MAX_WAVE,WAVE_NAMES,wavePlan,towerStats,upCost,dist} from "./model.mjs";
 const $=id=>document.getElementById(id);
-const colors=[0xf7d18c,0xffa66b,0x9beaff,0xff7954,0xe29bbf];
+const colors=[0xf7d18c,0xffa66b,0x9beaff,0xff7954,0xcab1ff,0x8be4c8];
 const asset=(k,l=1,s=-1)=>"assets/tower-"+k+"-"+l+"-"+s+".svg";
 const key=(t)=>"tower-"+t.kind+"-"+t.level+"-"+t.spec;
-const store="realm-wardens-checkpoint-v1";
+const store="realm-wardens-checkpoint-v2";
 let scene=null,model=null,selected=-1,mode="",paused=false,speed=1,muted=false,menu=true,uiKey="",toastTimer=0;
 let saved=readSave(),audio=null,lastSound=0;
 function readSave(){try{return JSON.parse(localStorage.getItem(store)||"null");}catch{return null;}}
@@ -24,7 +24,7 @@ function btn(label,fn,cls="",disabled=false){const b=document.createElement("but
 function modal(content){$("modal-card").innerHTML=content;$("modal").hidden=false;uiKey="";}
 function hideModal(){$("modal").hidden=true;}
 function showMenu(){menu=true;paused=false;mode="";$("hud").hidden=true;$("dock").hidden=true;$("boss").hidden=true;
- modal('<span class="crest">✦</span><div class="kicker">The Emerald Pass · Chapter I</div><h1>Realm Wardens</h1><p>Defend the gate, combine elemental towers and command the Storm Mage. Defeat the Hollow King in a twelve-wave siege.</p><div id="continue-slot"></div><div class="modal-buttons" id="difficulty"></div><p style="font-size:11px;margin:12px 0 0">Tap a stone foundation to build · Tap a tower to upgrade · Cast spells during battle</p>');
+ modal('<span class="crest">✦</span><div class="kicker">The Emerald Pass · Chapter I</div><h1>Realm Wardens</h1><p>Defend the gate, combine elemental towers and command the Storm Mage. Defeat the Hollow King in a 24-wave siege.</p><div id="continue-slot"></div><div class="modal-buttons" id="difficulty"></div><p style="font-size:11px;margin:12px 0 0">Tap a stone foundation to build · Tap a tower to upgrade · Cast spells during battle</p>');
  if(saved)$("continue-slot").append(btn("Continue saved battle",()=>begin(1,true),"primary continue"));
  ["Adventurer","Veteran","Nightmare"].forEach((n,i)=>$("difficulty").append(btn(n+"<small>"+["Learn the realm","Tactical challenge","Merciless siege"][i]+"</small>",()=>begin(i),"")));
 }
@@ -38,6 +38,7 @@ function handleEvent(e){
  scene?.visualEvent(e);
  if(e.type==="build"){sound("build");save();}
  if(e.type==="sell"){sound("click");save();}
+ if(e.type==="hazard")toast("Boss attack incoming! Strike the boss to interrupt.",2200);
  if(e.type==="wave"){toast("WAVE "+e.wave+" · "+WAVE_NAMES[e.wave-1],2700);sound("build");}
  if(e.type==="reaction"){if(["SHIELD BROKEN","INTERRUPTED","VOID ARMOR","ENRAGED"].includes(e.name))toast(e.name,1800);}
  if(e.type==="clear"){sound("win");if(model.state==="relic")showRelics();else{save();toast("Wave cleared · build or upgrade before the next assault.",2800);}refresh(true);}
@@ -45,7 +46,7 @@ function handleEvent(e){
  if(e.type==="end"){clearSave();showEnd(e.won);}
 }
 function showRelics(){mode="";modal('<div class="kicker">Ancient reward · choose one</div><h2>A relic awakens</h2><p>Shape the rest of this battle with a powerful blessing.</p><div id="relic-grid" class="relic-grid"></div>');
- for(const i of model.offers){const r=RELICS[i];const k={ranger:0,cannon:1,frost:2,flame:3,storm:2,coin:0,heart:3}[r.icon];$("relic-grid").append(btn('<img src="'+asset(k,3,0)+'" alt=""><b>'+r.name+'</b><small>'+r.desc+'</small>',()=>{model.chooseRelic(i);refresh(true);},"relic-card"));}
+ for(const i of model.offers){const r=RELICS[i];const k={ranger:0,cannon:1,frost:2,flame:3,storm:4,coin:0,heart:5}[r.icon];$("relic-grid").append(btn('<img src="'+asset(k,3,0)+'" alt=""><b>'+r.name+'</b><small>'+r.desc+'</small>',()=>{model.chooseRelic(i);refresh(true);},"relic-card"));}
 }
 function showEnd(won){mode="";$("boss").hidden=true;sound(won?"win":"boom");modal('<div class="kicker">The Emerald Pass</div><h1>'+(won?"Victory":"The gate has fallen")+'</h1><p>'+(won?"The Hollow King is defeated. Your wardens have held the realm.":"Your wardens fought bravely. Try a different tower combination or spend gold earlier.")+'</p><div class="summary"><div><strong>'+model.wave+'</strong><small>WAVE</small></div><div><strong>'+model.kills+'</strong><small>DEFEATED</small></div><div><strong>'+model.reactions+'</strong><small>REACTIONS</small></div></div><div id="end-buttons" class="modal-buttons"></div>');
  $("end-buttons").append(btn("Retry",()=>begin(model.mode),"primary"),btn("Change difficulty",showMenu),btn("View battlefield",()=>{hideModal();refresh(true);}));
@@ -76,7 +77,7 @@ function refresh(force=false){
   $("selection-title").textContent=model.state==="ready"?"NEXT: "+WAVE_NAMES[next-1].toUpperCase():"SELECT A FOUNDATION OR TOWER";
   const kinds=[...new Set(wavePlan(next).map(x=>x.kind))].slice(0,5);
   const el=document.createElement("div");el.className="quiet";
-  el.innerHTML=kinds.map(k=>'<img class="mini" src="assets/enemy-'+k+'.svg" alt="'+FOES[k].name+'" title="'+FOES[k].name+'">').join("")+'<span>Tap a stone pad to build. Mix elements for powerful reactions.</span>';
+  el.innerHTML=kinds.map(k=>'<img class="mini" src="assets/enemy-'+k+'.svg" alt="'+FOES[k].name+'" title="'+FOES[k].name+'">').join("")+'<span>Tap a stone pad to build. Build along the road, cover the bends and save gold for upgrades.</span>';
   choices.append(el);return;
  }
  if(!t){
@@ -97,15 +98,15 @@ class Wardens extends Phaser.Scene{
  constructor(){super("wardens");this.enemySprites=new Map();this.towerSprites=new Map();this.fx=[];this.labels=[];this.acc=0;this.ui=0;this.visualClock=0;}
  preload(){
   this.load.svg("land","assets/map.svg",{width:1200,height:680});this.load.svg("pad","assets/pad.svg",{width:112,height:60});this.load.svg("hero","assets/hero.svg",{width:120,height:130});
-  for(let k=0;k<4;k++)for(let l=1;l<=3;l++)for(const sp of l===3?[0,1]:[-1])this.load.svg("tower-"+k+"-"+l+"-"+sp,asset(k,l,sp),{width:140,height:160});
+  for(let k=0;k<TOWERS.length;k++)for(let l=1;l<=3;l++)for(const sp of l===3?[0,1]:[-1])this.load.svg("tower-"+k+"-"+l+"-"+sp,asset(k,l,sp),{width:140,height:160});
   for(let k=0;k<10;k++)this.load.svg("enemy-"+k,"assets/enemy-"+k+".svg",{width:128,height:128});
   this.load.on("loaderror",file=>{$("boot-error").textContent="Could not load "+file.key+". Refresh the page.";});
  }
  create(){
   scene=this;this.add.image(0,0,"land").setOrigin(0).setDepth(-20);
-  this.padSprites=PADS.map(p=>this.add.image(p.x,p.y,"pad").setDisplaySize(78,42).setDepth(-10));
+  this.padSprites=PADS.map(p=>this.add.image(p.x,p.y,"pad").setDisplaySize(60,32).setDepth(-10));
   this.range=this.add.graphics().setDepth(-8);this.statusGraphics=this.add.graphics().setDepth(2000);this.fxGraphics=this.add.graphics().setDepth(2001);
-  this.heroSprite=this.add.image(670,380,"hero").setDisplaySize(67,73).setOrigin(.5,.90).setDepth(380).setVisible(false);
+  this.heroSprite=this.add.image(300,290,"hero").setDisplaySize(67,73).setOrigin(.5,.90).setDepth(380).setVisible(false);
   this.input.on("pointerdown",p=>this.tap(p.x,p.y));
   $("boot").hidden=true;showMenu();window.__realmReady=true;
  }
@@ -113,7 +114,7 @@ class Wardens extends Phaser.Scene{
   unlockSound();if(menu||paused||!model?.playable())return;
   if(mode==="move"){model.moveHero(x,y);mode="";refresh(true);return;}
   if(mode==="lightning"){model.castLightning(x,y);mode="";refresh(true);return;}
-  let near=-1,best=53;
+  let near=-1,best=40;
   PADS.forEach((p,i)=>{
    const d=Math.min(Math.hypot(p.x-x,p.y-y),model.towers[i]?Math.hypot(p.x-x,p.y-31-y):Infinity);
    if(d<best){best=d;near=i;}
@@ -142,7 +143,7 @@ class Wardens extends Phaser.Scene{
    const k=key(t);
    if(!s||s.texture.key!==k){
     if(s)s.destroy();
-    s=this.add.image(p.x,p.y,k).setOrigin(.5,.88).setDisplaySize(92+5*(t.level-1),105+5*(t.level-1)).setDepth(p.y);
+    s=this.add.image(p.x,p.y,k).setOrigin(.5,.88).setDisplaySize(77+4*(t.level-1),88+4*(t.level-1)).setDepth(p.y);
     this.towerSprites.set(i,s);
    }
    s.setTint(t.stun>0?0xaf8b9b:0xffffff);
@@ -161,8 +162,8 @@ class Wardens extends Phaser.Scene{
   for(const [id,s] of this.enemySprites)if(!living.has(id)){s.destroy();this.enemySprites.delete(id);}
   const h=model.hero;this.heroSprite.setVisible(true).setPosition(h.x,h.y+Math.sin(this.visualClock*8)*1.4).setDepth(h.y+.2);
   this.range.clear();
-  if(selected>=0){const p=PADS[selected],t=model.towers[selected],r=t?towerStats(t,model.relics).range:52;
-   this.range.fillStyle(0xffe6a3,t?.kind===2?.065:.045).fillCircle(p.x,p.y,r);this.range.lineStyle(2,0xf6d88c,.8).strokeCircle(p.x,p.y,r);this.range.lineStyle(3,0xffe5a5,1).strokeEllipse(p.x,p.y,82,43);
+  if(selected>=0){const p=PADS[selected],t=model.towers[selected],r=t?towerStats(t,model.relics).range:38;
+   this.range.fillStyle(0xffe6a3,t?.kind===2?.065:.045).fillCircle(p.x,p.y,r);this.range.lineStyle(2,0xf6d88c,.8).strokeCircle(p.x,p.y,r);this.range.lineStyle(3,0xffe5a5,1).strokeEllipse(p.x,p.y,65,35);
   }
   this.statusGraphics.clear();
   for(const e of model.enemies){if(!e.alive||e.x<0||e.x>WIDTH)continue;let size=FOES[e.kind].size,bw=e.kind>=8?70:Math.min(32,size*.72),y=e.y-size*.89-5;
@@ -175,6 +176,7 @@ class Wardens extends Phaser.Scene{
  }
  visualEvent(e){
   if(!this.fxGraphics)return;
+  if(e.type==="chain"){this.fx.push({...e,type:"shot",kind:4,life:.17,duration:.17,travel:.17});}
   if(e.type==="shot"){this.fx.push({...e,life:e.travel,duration:e.travel});sound(e.kind===1?"boom":e.kind===-1||e.kind===2?"magic":"shot");}
   if(e.type==="impact"){this.fx.push({...e,life:.30,duration:.30});}
   if(e.type==="reaction"){this.fx.push({type:"impact",kind:e.name==="SHATTER"?2:3,x:e.x,y:e.y,radius:55,life:.46,duration:.46});this.floatText(e.name,e.x,e.y-28,e.name==="SHATTER"?"#c9f5ff":"#ffdc9b",18);sound("magic");}

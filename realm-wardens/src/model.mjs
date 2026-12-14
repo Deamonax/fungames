@@ -1,10 +1,12 @@
 // Deterministic gameplay simulation. Rendering, input and persistence are adapters.
-export const WIDTH=1200, HEIGHT=680, MAX_WAVE=12;
+export const WIDTH=1200, HEIGHT=680, MAX_WAVE=24;
 export const TOWERS=[
  {name:"Ranger",title:"Ranger Lodge",cost:85,range:168,damage:23,rate:.58,color:"#edc479",role:"Fast precision",paths:["Deadeye","Multishot"],tips:["Pierces armor, longer range","A second arrow at another foe"]},
  {name:"Cannon",title:"Iron Foundry",cost:115,range:151,damage:47,rate:1.28,color:"#ffac6e",role:"Blast & shatter",paths:["Siege Engine","Cluster Bombs"],tips:["Breaks armor and shields","Wider, stronger splash"]},
  {name:"Frost",title:"Winter Shrine",cost:95,range:150,damage:12,rate:.82,color:"#8de8ff",role:"Slow & shatter",paths:["Permafrost","Ice Lance"],tips:["Slows groups of enemies","Bonus damage on chilled foes"]},
- {name:"Flame",title:"Ember Keep",cost:100,range:134,damage:17,rate:.66,color:"#ff8d65",role:"Burn & ignite",paths:["Wildfire","Dragon Breath"],tips:["Spreads fire to nearby foes","Powerful focused burn"]}
+ {name:"Flame",title:"Ember Keep",cost:100,range:134,damage:17,rate:.66,color:"#ff8d65",role:"Burn & ignite",paths:["Wildfire","Dragon Breath"],tips:["Spreads fire to nearby foes","Powerful focused burn"]},
+ {name:"Storm",title:"Thunder Spire",cost:130,range:145,damage:26,rate:1.04,color:"#c9b0ff",role:"Chain lightning",paths:["Tempest","Overcharge"],tips:["Chains to five foes","More damage to chilled foes"]},
+ {name:"Arcane",title:"Astral Observatory",cost:145,range:180,damage:52,rate:1.45,color:"#7bdec9",role:"Armor breaker",paths:["Disintegrator","Astral Lance"],tips:["Destroys shields, weakens armor","Long-range magical burst"]}
 ];
 export const FOES=[
  {name:"Goblin",hp:55,speed:57,gold:8,armor:0,size:36,leak:1},
@@ -28,19 +30,23 @@ export const RELICS=[
  {name:"Golden Oath",icon:"coin",desc:"Kills grant 15% more gold."},
  {name:"Wardstone",icon:"heart",desc:"Restore 5 hearts and gain 65 gold."}
 ];
-export const WAVE_NAMES=["The first raid","Fangs in the mist","Iron advance","The fork opens","Spirits & shields","Gorehorn arrives","The swarm","Burning legion","Shaman convoy","The iron tide","Darkest hour","THE HOLLOW KING"];
+export const WAVE_NAMES=["The first raid","Warg pack","Iron advance","The fork opens","Spirits & shields","Spider tide","Shaman convoy","GOREHORN","The burning legion","Armored column","Twin assaults","Winged terror","The iron tide","Dark enchantment","The endless swarm","GOREHORN'S RETURN","The ash horde","Shielded shamans","Night of spirits","The great invasion","The last legion","Relentless darkness","The royal guard","THE HOLLOW KING"];
 const WAVE_PLAN=[
- [0,0,0,1],[0,1,1,0],[0,2,0,1],[0,1,2,6],[3,5,0,3,1],[8,0,2,1,6],
- [6,6,1,4,0],[7,2,3,1],[4,5,2,0,4],[2,5,3,6,2],[7,4,5,3,6,1],[9,7,5,4,3,6]
+ [0],[0,1],[0,2],[0,1,6],[3,5,0],[6,6,1,0],[4,2,1],[8,0,2,6],
+ [7,2,3,1],[2,5,0],[1,6,4,0],[3,7,3,1],[2,2,5,0],[4,5,3],[6,6,7,1],[8,5,4,7],
+ [7,6,2,1],[5,4,2,5],[3,3,7,4],[6,1,2,3,4],[2,5,7,2],[7,4,5,3,6],[5,2,4,7,3],[9,7,5,4,3,6]
 ];
 export const ROAD_POINTS=[
- [[-45,282],[110,282],[205,152],[360,152],[444,300],[570,300],[680,263],[775,206],[892,206],[977,356],[1110,356],[1245,292]],
- [[-45,282],[110,282],[199,434],[362,434],[444,390],[570,300],[680,263],[775,206],[892,206],[977,356],[1110,356],[1245,292]]
+ [[-55,170],[145,170],[245,226],[245,387],[168,470],[350,495],[430,410],[430,173],[540,116],[675,158],[710,300],[645,420],[710,505],[880,505],[970,410],[945,225],[1055,180],[1165,270],[1245,270]],
+ [[-55,170],[145,170],[245,226],[245,387],[168,470],[350,495],[430,410],[525,358],[560,474],[710,505],[880,505],[970,410],[945,225],[1055,180],[1165,270],[1245,270]]
 ];
-export const PADS=[
- {x:125,y:188},{x:293,y:235},{x:395,y:94},{x:328,y:338},{x:489,y:205},{x:477,y:482},
- {x:617,y:385},{x:745,y:346},{x:818,y:123},{x:901,y:315},{x:1033,y:258},{x:1070,y:458}
+const CANDIDATES=[
+ [100,233],[179,270],[308,245],[310,360],[365,176],[365,320],[264,546],[104,404],[106,529],
+ [315,100],[485,230],[490,305],[555,198],[618,237],[615,327],[545,415],[499,526],[605,553],
+ [750,170],[798,262],[756,357],[810,435],[799,551],[889,341],[1033,339],[1062,448],
+ [1092,116],[1102,348],[1140,440],[904,125],[860,190],[78,105],[480,90],[842,108],[352,550],[1030,550]
 ];
+export const PADS=CANDIDATES.map(([x,y])=>({x,y}));
 export function pathSamples(points){
  const out=[];
  for(let i=0;i<points.length-1;i++){
@@ -68,7 +74,7 @@ export function posAt(route,d){
  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:Math.atan2(b.y-a.y,b.x-a.x)};
 }
 export function wavePlan(n){
- const roster=WAVE_PLAN[n-1], count=11+n*2+(n>=7?6:0),out=[];
+ const roster=WAVE_PLAN[n-1], count=Math.min(68,18+n*2+(n>=9?6:0)),out=[];
  for(let i=0;i<count;i++){
   let kind=roster[i%roster.length];if(kind>=8&&i!==0)kind=roster[1+i%(roster.length-1)];
   out.push({kind,route:n<4?0:i%2});
@@ -81,6 +87,7 @@ export function towerStats(t,relics){
  let range=d.range+8*(t.level-1),damage=d.damage*factor,rate=d.rate/(1+.08*(t.level-1));
  if(t.kind===0){if(t.spec===0){range+=36;damage*=1.22;}if(relics.includes(0)){range*=1.18;damage*=1.20;}}
  if(t.kind===3&&t.spec===1)damage*=1.38;
+ if(t.kind===5&&t.spec===1)range+=35;
  return {range,damage,rate};
 }
 export function seeded(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
@@ -88,9 +95,9 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 export class GameModel{
  constructor(seed=2026,mode=1,onEvent=()=>{}){
   this.seed=seed;this.random=seeded(seed);this.mode=clamp(mode,0,2);this.emit=onEvent;
-  this.gold=300;this.lives=20;this.wave=0;this.kills=0;this.reactions=0;this.state="ready";this.time=0;
+  this.gold=400;this.lives=20;this.wave=0;this.kills=0;this.reactions=0;this.state="ready";this.time=0;
   this.towers=Array(PADS.length).fill(null);this.enemies=[];this.projectiles=[];this.hazards=[];this.relics=[];this.offers=[];this.queue=[];this.spawnTimer=0;this.nextId=1;
-  this.hero={x:670,y:380,tx:670,ty:380,cd:0};this.lightning=0;this.charge=0;
+  this.hero={x:300,y:290,tx:300,ty:290,cd:0};this.lightning=0;this.charge=0;
  }
  event(type,data={}){this.emit({type,...data});}
  build(i,k){
@@ -110,7 +117,7 @@ export class GameModel{
   this.wave++;this.queue=wavePlan(this.wave);this.spawnTimer=.22;this.state="wave";this.event("wave",{wave:this.wave});return true;
  }
  spawn(kind,route,d=0){
-  const f=FOES[kind],late=Math.max(0,this.wave-4),scale=(1+.095*(this.wave-1)+.0075*(this.wave-1)**2)*[.82,1.10,1.48][this.mode]*(1+late*[.005,.025,.048][this.mode]);
+  const f=FOES[kind],late=Math.max(0,this.wave-8),scale=(1+.075*(this.wave-1)+.0042*(this.wave-1)**2)*[.85,1.08,1.38][this.mode]*(1+late*[.003,.014,.026][this.mode])*(kind===9?[.85,.85,1][this.mode]:1);
   const e={id:this.nextId++,kind,route,d,hp:f.hp*scale,maxHp:f.hp*scale,alive:true,chill:0,burn:0,weaken:0,reactCd:0,shield:kind===5?1:0,phase:0,ability:kind>=8?4.5:2,angle:0,...posAt(route,d)};
   this.enemies.push(e);this.event("spawn",{id:e.id,kind});return e;
  }
@@ -144,8 +151,8 @@ export class GameModel{
   e.hp-=hit;
   if(e.hp<=0){
    e.alive=false;this.kills++;
-   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1)*(1-Math.max(0,this.wave-5)*.021));
-   this.gold+=gain;this.charge=Math.min(100,this.charge+(FOES[e.kind].boss?20:3.1)*(this.relics.includes(4)?1.25:1));
+   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1)*(1-Math.min(.25,Math.max(0,this.wave-8)*.012)));
+   this.gold+=gain;this.charge=Math.min(100,this.charge+(FOES[e.kind].boss?20:1.65)*(this.relics.includes(4)?1.25:1));
    this.event("death",{id:e.id,kind:e.kind,x:e.x,y:e.y,gold:gain});
    if(e.kind===9)this.event("bossDown",{x:e.x,y:e.y});
   }
@@ -182,14 +189,18 @@ export class GameModel{
    if(e.chill>0&&e.reactCd<=0){e.weaken=3;e.reactCd=1.6;this.react("STEAM",e,d*.8);e.chill=0;for(const v of this.enemies)if(v.alive&&dist(v,e)<65)v.weaken=2.5;}
    if(e.alive){e.burn=Math.max(e.burn,t.spec===1?4.5:3.4);this.damage(e,d*(e.kind===7?.52:1),true);}
    if(t.spec===0)for(const v of this.enemies)if(v.alive&&dist(v,e)<63)v.burn=Math.max(v.burn,2.8);
-  }else this.damage(e,d,true);
+  }else if(k===4){
+   let chain=[e],last=e;for(let i=0;i<(t.spec===0?5:3);i++){let next=this.pick(last,94,2,-1,chain.map(v=>v.id));if(!next)break;chain.push(next);this.event('chain',{from:{x:last.x,y:last.y-12},to:{x:next.x,y:next.y-12}});last=next;}
+   for(const v of chain){if(v.chill>0){this.react('FROST STORM',v,d*(t.spec===1?.7:.35));}this.damage(v,d*(v===e?1:.64),true);}
+  }else if(k===5){if(t.spec===0)e.weaken=3;this.damage(e,d*(t.spec===1?1.38:1),true,true);}
+  else this.damage(e,d,true);
  }
  moveHero(x,y){if(!this.playable())return;this.hero.tx=clamp(x,35,1160);this.hero.ty=clamp(y,92,540);}
  castLightning(x,y){
-  if(!this.playable()||this.lightning>0)return false;this.lightning=13*(this.relics.includes(4)?.7:1);
+  if(!this.playable()||this.lightning>0)return false;this.lightning=18*(this.relics.includes(4)?.7:1);
   const p={x,y};this.event("lightning",{x,y,radius:100});
   for(const e of this.enemies.slice())if(e.alive&&dist(e,p)<100){
-   this.damage(e,108+this.wave*8,true,true);e.chill=Math.max(e.chill,1.3);
+   this.damage(e,86+this.wave*5,true,true);e.chill=Math.max(e.chill,1.3);
    for(const h of this.hazards)if(h.bossId===e.id){h.cancel=true;this.event("reaction",{name:"INTERRUPTED",x:e.x,y:e.y});}
   }
   return true;
@@ -197,13 +208,13 @@ export class GameModel{
  castStorm(){
   if(!this.playable()||this.charge<99.99)return false;this.charge=0;
   this.event("storm",{});
-  for(const e of this.enemies.slice())if(e.alive){this.event("bolt",{x:e.x,y:e.y});this.damage(e,135+this.wave*12,true,true);e.chill=Math.max(e.chill,2);}
+  for(const e of this.enemies.slice())if(e.alive){this.event("bolt",{x:e.x,y:e.y});this.damage(e,110+this.wave*7,true,true);e.chill=Math.max(e.chill,2);}
   for(const h of this.hazards)h.cancel=true;
   return true;
  }
  boss(e,dt){
   if(e.kind===9&&e.phase<2&&e.hp/e.maxHp<[.68,.34][e.phase]){
-   e.phase++;e.shield=3+this.mode*2;this.event("reaction",{name:"VOID ARMOR",x:e.x,y:e.y});
+   e.phase++;e.shield=2+this.mode*2;this.event("reaction",{name:"VOID ARMOR",x:e.x,y:e.y});
    for(let j=0;j<3;j++)this.spawn(j===1?4:7,e.route,Math.max(0,e.d-j*45));
   }else if(e.kind===8&&e.phase===0&&e.hp<e.maxHp*.52){
    e.phase=1;this.event("reaction",{name:"ENRAGED",x:e.x,y:e.y});
@@ -226,7 +237,7 @@ export class GameModel{
   const h=this.hero,dd=dist(h,{x:h.tx,y:h.ty});if(dd>1){let f=Math.min(1,dt*260/dd);h.x+=(h.tx-h.x)*f;h.y+=(h.ty-h.y)*f;}
   if(this.state==="ready")return;
   this.spawnTimer-=dt;
-  while(this.spawnTimer<=0&&this.queue.length){let item=this.queue.shift();this.spawn(item.kind,item.route);this.spawnTimer+=Math.max(.30,.81-this.wave*.032);}
+  while(this.spawnTimer<=0&&this.queue.length){let item=this.queue.shift();this.spawn(item.kind,item.route);this.spawnTimer+=Math.max(.42,1.07-this.wave*.021)+(this.queue.length%12===0?1.4:0);}
   for(const e of this.enemies.slice()){
    if(!e.alive)continue;
    e.chill=Math.max(0,e.chill-dt);e.weaken=Math.max(0,e.weaken-dt);e.reactCd=Math.max(0,e.reactCd-dt);
@@ -242,7 +253,7 @@ export class GameModel{
   for(const z of this.hazards){
    if(z.cancel){z.delay=0;continue;}
    z.delay-=dt;if(z.delay<=0){
-    for(const t of this.towers)if(t&&dist(PADS[t.pad],z)<z.radius)t.stun=Math.max(t.stun,3.8+this.mode*1.2);
+    for(const t of this.towers)if(t&&dist(PADS[t.pad],z)<z.radius)t.stun=Math.max(t.stun,2.7+this.mode*.9);
     this.event("impact",{kind:4,x:z.x,y:z.y,radius:z.radius});
    }
   }
@@ -253,15 +264,15 @@ export class GameModel{
    if(!e)continue;t.cd=s.rate;this.shoot(t,e,p,s.damage,t.kind);
    if(t.kind===0&&t.spec===1){const extra=this.pick(p,s.range,0,0,[e.id]);if(extra)this.shoot(t,extra,p,s.damage*.75,0);}
   }
-  h.cd-=dt;if(h.cd<=0){const e=this.pick(h,160,0,-1);if(e){h.cd=.78;this.shoot({level:1,spec:-1},e,h,20+this.wave*1.6,-1);}}
+  h.cd-=dt;if(h.cd<=0){const e=this.pick(h,160,0,-1);if(e){h.cd=.78;this.shoot({level:1,spec:-1},e,h,16+this.wave*1.1,-1);}}
   for(const pr of this.projectiles){pr.delay-=dt;if(pr.delay<=0)this.impact(pr);}
   this.projectiles=this.projectiles.filter(pr=>pr.delay>0);this.enemies=this.enemies.filter(e=>e.alive);
   if(this.lives<=0){this.state="lost";this.event("end",{won:false});return;}
   if(this.queue.length===0&&this.enemies.length===0){
    this.projectiles=[];this.hazards=[];
    if(this.wave===MAX_WAVE){this.state="won";this.event("end",{won:true});return;}
-   this.gold+=34+this.wave*4;this.charge=Math.min(100,this.charge+12);
-   if(this.wave%3===0){this.state="relic";let pool=RELICS.map((_,i)=>i).filter(i=>i===7||!this.relics.includes(i));
+   this.gold+=45+this.wave*4;this.charge=Math.min(100,this.charge+12);
+   if(this.wave%4===0){this.state="relic";let pool=RELICS.map((_,i)=>i).filter(i=>i===7||!this.relics.includes(i));
     for(let i=pool.length-1;i>0;i--){let j=Math.floor(this.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}this.offers=pool.slice(0,3);
    }else this.state="ready";
    this.event("clear",{wave:this.wave});
@@ -272,9 +283,9 @@ export class GameModel{
   if(id===7){this.lives=Math.min(20,this.lives+5);this.gold+=65;}else this.relics.push(id);
   this.offers=[];this.state="ready";this.event("relic",{id});return true;
  }
- snapshot(){return {version:1,seed:this.seed,mode:this.mode,gold:this.gold,lives:this.lives,wave:this.wave,kills:this.kills,reactions:this.reactions,relics:[...this.relics],charge:this.charge,towers:this.towers.map(t=>t?{kind:t.kind,level:t.level,spec:t.spec,spent:t.spent,target:t.target}:null)};}
+ snapshot(){return {version:2,seed:this.seed,mode:this.mode,gold:this.gold,lives:this.lives,wave:this.wave,kills:this.kills,reactions:this.reactions,relics:[...this.relics],charge:this.charge,towers:this.towers.map(t=>t?{kind:t.kind,level:t.level,spec:t.spec,spent:t.spent,target:t.target}:null)};}
  static restore(data,fn=()=>{}){
-  if(!data||data.version!==1||!Array.isArray(data.towers))return null;
+  if(!data||data.version!==2||!Array.isArray(data.towers))return null;
   const g=new GameModel(data.seed,data.mode,fn);
   for(const k of ["gold","lives","wave","kills","reactions","charge"])if(Number.isFinite(data[k]))g[k]=Math.max(0,data[k]);
   g.wave=clamp(Math.floor(g.wave),0,MAX_WAVE-1);g.lives=clamp(g.lives,1,20);g.charge=clamp(g.charge,0,100);
