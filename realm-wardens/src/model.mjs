@@ -15,8 +15,8 @@ export const FOES=[
  {name:"Shield Guard",hp:155,speed:48,gold:16,armor:.34,size:47,leak:2},
  {name:"Spiderling",hp:33,speed:87,gold:5,armor:0,size:31,leak:1},
  {name:"Ash Fiend",hp:160,speed:65,gold:17,armor:.16,size:49,leak:2},
- {name:"Gorehorn",hp:1350,speed:34,gold:95,armor:.25,size:94,leak:5,boss:true},
- {name:"The Hollow King",hp:3000,speed:29,gold:180,armor:.22,size:116,leak:20,boss:true}
+ {name:"Gorehorn",hp:1550,speed:34,gold:95,armor:.25,size:94,leak:5,boss:true},
+ {name:"The Hollow King",hp:3650,speed:29,gold:180,armor:.22,size:116,leak:20,boss:true}
 ];
 export const RELICS=[
  {name:"Hawkeye",icon:"ranger",desc:"Rangers gain 18% range and 20% damage."},
@@ -68,7 +68,7 @@ export function posAt(route,d){
  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:Math.atan2(b.y-a.y,b.x-a.x)};
 }
 export function wavePlan(n){
- const roster=WAVE_PLAN[n-1], count=11+n*2+(n>=7?4:0),out=[];
+ const roster=WAVE_PLAN[n-1], count=11+n*2+(n>=7?6:0),out=[];
  for(let i=0;i<count;i++){
   let kind=roster[i%roster.length];if(kind>=8&&i!==0)kind=roster[1+i%(roster.length-1)];
   out.push({kind,route:n<4?0:i%2});
@@ -110,7 +110,7 @@ export class GameModel{
   this.wave++;this.queue=wavePlan(this.wave);this.spawnTimer=.22;this.state="wave";this.event("wave",{wave:this.wave});return true;
  }
  spawn(kind,route,d=0){
-  const f=FOES[kind],scale=(1+.095*(this.wave-1)+.0045*(this.wave-1)**2)*[.82,1,1.24][this.mode];
+  const f=FOES[kind],late=Math.max(0,this.wave-4),scale=(1+.095*(this.wave-1)+.0075*(this.wave-1)**2)*[.82,1.10,1.48][this.mode]*(1+late*[.005,.025,.048][this.mode]);
   const e={id:this.nextId++,kind,route,d,hp:f.hp*scale,maxHp:f.hp*scale,alive:true,chill:0,burn:0,weaken:0,reactCd:0,shield:kind===5?1:0,phase:0,ability:kind>=8?4.5:2,angle:0,...posAt(route,d)};
   this.enemies.push(e);this.event("spawn",{id:e.id,kind});return e;
  }
@@ -136,6 +136,7 @@ export class GameModel{
  damage(e,amount,magic=false,breakShield=false){
   if(!e?.alive)return;
   let armor=FOES[e.kind].armor;
+  if(e.kind!==5&&this.enemies.some(v=>v.alive&&v.kind===5&&dist(v,e)<74))armor=Math.min(.75,armor+.14);
   if(e.weaken>0)armor*=.38;
   let shield=e.shield>0?(breakShield?1:.43):1;
   if(breakShield&&e.shield>0){e.shield=Math.max(0,e.shield-1);if(e.shield===0)this.event("reaction",{name:"SHIELD BROKEN",x:e.x,y:e.y});}
@@ -143,7 +144,7 @@ export class GameModel{
   e.hp-=hit;
   if(e.hp<=0){
    e.alive=false;this.kills++;
-   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1));
+   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1)*(1-Math.max(0,this.wave-5)*.021));
    this.gold+=gain;this.charge=Math.min(100,this.charge+(FOES[e.kind].boss?20:3.1)*(this.relics.includes(4)?1.25:1));
    this.event("death",{id:e.id,kind:e.kind,x:e.x,y:e.y,gold:gain});
    if(e.kind===9)this.event("bossDown",{x:e.x,y:e.y});
@@ -179,7 +180,7 @@ export class GameModel{
    if(t.spec===0)for(const v of this.enemies)if(v.alive&&dist(v,e)<55)v.chill=Math.max(v.chill,1.8);
   }else if(k===3){
    if(e.chill>0&&e.reactCd<=0){e.weaken=3;e.reactCd=1.6;this.react("STEAM",e,d*.8);e.chill=0;for(const v of this.enemies)if(v.alive&&dist(v,e)<65)v.weaken=2.5;}
-   if(e.alive){e.burn=Math.max(e.burn,t.spec===1?4.5:3.4);this.damage(e,d,true);}
+   if(e.alive){e.burn=Math.max(e.burn,t.spec===1?4.5:3.4);this.damage(e,d*(e.kind===7?.52:1),true);}
    if(t.spec===0)for(const v of this.enemies)if(v.alive&&dist(v,e)<63)v.burn=Math.max(v.burn,2.8);
   }else this.damage(e,d,true);
  }
@@ -202,7 +203,7 @@ export class GameModel{
  }
  boss(e,dt){
   if(e.kind===9&&e.phase<2&&e.hp/e.maxHp<[.68,.34][e.phase]){
-   e.phase++;e.shield=2;this.event("reaction",{name:"VOID ARMOR",x:e.x,y:e.y});
+   e.phase++;e.shield=3+this.mode*2;this.event("reaction",{name:"VOID ARMOR",x:e.x,y:e.y});
    for(let j=0;j<3;j++)this.spawn(j===1?4:7,e.route,Math.max(0,e.d-j*45));
   }else if(e.kind===8&&e.phase===0&&e.hp<e.maxHp*.52){
    e.phase=1;this.event("reaction",{name:"ENRAGED",x:e.x,y:e.y});
@@ -210,13 +211,13 @@ export class GameModel{
   }
   e.ability-=dt;
   if(e.ability<=0){
-   const options=this.towers.filter(t=>t&&dist(PADS[t.pad],e)<240);
+   const options=this.towers.filter(t=>t&&dist(PADS[t.pad],e)<270).sort((a,b)=>towerStats(b,this.relics).damage/towerStats(b,this.relics).rate-towerStats(a,this.relics).damage/towerStats(a,this.relics).rate);
    if(options.length){
-    const t=options[Math.floor(this.random()*options.length)],p=PADS[t.pad];
-    this.hazards.push({id:this.nextId++,bossId:e.id,x:p.x,y:p.y,radius:85,delay:2.5,duration:2.5,cancel:false});
+    const t=options[Math.floor(this.random()*Math.min(3,options.length))],p=PADS[t.pad];
+    this.hazards.push({id:this.nextId++,bossId:e.id,x:p.x,y:p.y,radius:85+this.mode*7,delay:2.5,duration:2.5,cancel:false});
     this.event("hazard",{x:p.x,y:p.y});
    }
-   e.ability=e.kind===9?5.8:7;
+   e.ability=(e.kind===9?5.8:7)-this.mode*.55;
   }
  }
  step(dt){
@@ -229,11 +230,11 @@ export class GameModel{
   for(const e of this.enemies.slice()){
    if(!e.alive)continue;
    e.chill=Math.max(0,e.chill-dt);e.weaken=Math.max(0,e.weaken-dt);e.reactCd=Math.max(0,e.reactCd-dt);
-   if(e.burn>0){e.burn-=dt;this.damage(e,dt*(10+this.wave*1.1)*(this.relics.includes(3)?1.45:1),true);}
+   if(e.burn>0){e.burn-=dt;this.damage(e,dt*(10+this.wave*1.1)*(this.relics.includes(3)?1.45:1)*(e.kind===7?.40:1),true);}
    if(!e.alive)continue;
    if(e.kind===4){e.ability-=dt;if(e.ability<=0){e.ability=1.5;for(const v of this.enemies)if(v.alive&&v!==e&&dist(v,e)<95)v.hp=Math.min(v.maxHp,v.hp+v.maxHp*.055);}}
    if(FOES[e.kind].boss)this.boss(e,dt);
-   let speed=FOES[e.kind].speed*(e.chill>0?(this.relics.includes(2)?.37:.53):1)*(e.phase>0&&e.kind===8?1.18:1);
+   let speed=FOES[e.kind].speed*(1+Math.max(0,this.wave-4)*[.003,.009,.017][this.mode])*(e.chill>0?(this.relics.includes(2)?.37:.53):1)*(e.phase>0&&e.kind===8?1.18:1);
    e.d+=speed*dt;
    Object.assign(e,posAt(e.route,e.d));
    if(e.d>=ROUTES[e.route].at(-1).d){e.alive=false;this.lives=Math.max(0,this.lives-FOES[e.kind].leak);this.event("leak",{x:e.x,y:e.y,kind:e.kind});}
@@ -241,7 +242,7 @@ export class GameModel{
   for(const z of this.hazards){
    if(z.cancel){z.delay=0;continue;}
    z.delay-=dt;if(z.delay<=0){
-    for(const t of this.towers)if(t&&dist(PADS[t.pad],z)<z.radius)t.stun=Math.max(t.stun,4);
+    for(const t of this.towers)if(t&&dist(PADS[t.pad],z)<z.radius)t.stun=Math.max(t.stun,3.8+this.mode*1.2);
     this.event("impact",{kind:4,x:z.x,y:z.y,radius:z.radius});
    }
   }

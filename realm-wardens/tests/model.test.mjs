@@ -23,8 +23,8 @@ test("boss telegraph, interrupt, shield phases and gate loss",()=>{
  const g=new GameModel(9);g.wave=12;g.state="wave";g.gold=500;g.build(1,0);
  let e=g.spawn(9,0,460);e.x=PADS[1].x;e.y=PADS[1].y;e.ability=0;
  g.boss(e,.1);assert.ok(g.hazards.length===1);assert.equal(g.castLightning(e.x,e.y),true);assert.equal(g.hazards[0].cancel,true);
- e.hp=e.maxHp*.6;g.boss(e,.1);assert.equal(e.phase,1);assert.equal(e.shield,2);
- g.lightning=0;g.castLightning(e.x,e.y);assert.equal(e.shield,1);
+ e.hp=e.maxHp*.6;g.boss(e,.1);assert.equal(e.phase,1);assert.equal(e.shield,5);
+ g.lightning=0;g.castLightning(e.x,e.y);assert.equal(e.shield,4);
  e.d=ROUTES[0].at(-1).d-1;g.step(.1);assert.equal(g.state,"lost");
 });
 test("relic choices and wave checkpoint restore",()=>{
@@ -32,7 +32,7 @@ test("relic choices and wave checkpoint restore",()=>{
  assert.equal(g.state,"relic");assert.equal(g.offers.length,3);assert.equal(g.chooseRelic(g.offers[0]),true);assert.equal(g.state,"ready");
  const h=GameModel.restore(JSON.parse(JSON.stringify(g.snapshot())));assert.equal(h.wave,3);assert.equal(h.gold,g.gold);assert.deepEqual(h.relics,g.relics);assert.equal(h.towers[0].kind,0);
 });
-function simulate(mode,style){
+function simulate(mode,style,active=true){
  const g=new GameModel(5381,mode),order=[4,3,6,9,7,1,10,5,0,8,11,2],kinds=style===0?[0,1,2,3,0,2,1,3,0,2,1,3]:[0,2,3,1,1,0,2,3,0,1,3,2];
  let ticks=0;
  while(!["won","lost"].includes(g.state)&&ticks<26000){
@@ -46,16 +46,17 @@ function simulate(mode,style){
   }else if(g.state==="relic")g.chooseRelic(g.offers.includes(2)?2:g.offers.includes(4)?4:g.offers[0]);
   else{
    let lead=g.enemies.find(e=>e.alive&&e.kind>=8)||g.enemies.filter(e=>e.alive).sort((a,b)=>b.d-a.d)[0];
-   if(lead){g.moveHero(lead.x,lead.y);if(g.lightning<=0&&(g.enemies.filter(e=>e.alive&&dist(e,lead)<100).length>=3||lead.kind>=8))g.castLightning(lead.x,lead.y);if(g.charge>=99.99&&(g.enemies.length>=6||lead.kind>=8))g.castStorm();}
+   if(lead&&active){g.moveHero(lead.x,lead.y);if(g.lightning<=0&&(g.enemies.filter(e=>e.alive&&dist(e,lead)<100).length>=3||lead.kind>=8))g.castLightning(lead.x,lead.y);if(g.charge>=99.99&&(g.enemies.length>=6||lead.kind>=8))g.castStorm();}
    g.step(.075);
   }ticks++;
  }
- return {mode,style,state:g.state,wave:g.wave,lives:g.lives,kills:g.kills,reactions:g.reactions,gold:g.gold,ticks};
+ return {mode,style,active,state:g.state,wave:g.wave,lives:g.lives,kills:g.kills,reactions:g.reactions,gold:g.gold,ticks};
 }
 test("campaign simulations terminate and permit a successful tactical build",()=>{
- const results=[simulate(0,0),simulate(1,0),simulate(1,1),simulate(2,1)];
+ const results=[simulate(0,0),simulate(1,0),simulate(1,1),simulate(2,1),simulate(1,1,false)];
  console.log("BALANCE_RESULTS",JSON.stringify(results));
  assert.ok(results.every(r=>["won","lost"].includes(r.state)));
  assert.ok(results.some(r=>r.state==="won"),"At least one tactical build should win.");
  assert.ok(results[0].wave>=8);
+ assert.ok(results[3].lives>=results[4].lives||results[4].state==="lost"||results[3].wave>=results[4].wave);
 });

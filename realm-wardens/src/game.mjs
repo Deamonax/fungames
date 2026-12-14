@@ -68,7 +68,7 @@ function refresh(force=false){
  $("move").classList.toggle("selected",mode==="move");$("lightning").classList.toggle("selected",mode==="lightning");
  const boss=model.enemies.find(e=>e.alive&&e.kind>=8);
  $("boss").hidden=!boss;if(boss){$("boss-name").textContent=FOES[boss.kind].name.toUpperCase();$("boss-phase").textContent=boss.shield?"SHIELDED":boss.phase?"ENRAGED":"";$("boss-hp").style.width=Math.max(0,boss.hp/boss.maxHp*100)+"%";}
- const t=model.towers[selected],fingerprint=[selected,t?.kind,t?.level,t?.spec,t?.target,model.gold,model.state,paused].join("|");
+ const t=model.towers[selected],afford=t?(t.level<3&&model.gold>=upCost(t)):TOWERS.map(v=>model.gold>=v.cost).join(","),fingerprint=[selected,t?.kind,t?.level,t?.spec,t?.target,afford,model.state,paused].join("|");
  if(!force&&uiKey===fingerprint)return;uiKey=fingerprint;
  const choices=$("choices");choices.replaceChildren();
  const can=model.playable()&&!paused;
@@ -122,7 +122,7 @@ class Wardens extends Phaser.Scene{
  }
  resetVisuals(){
   for(const s of this.enemySprites.values())s.destroy();for(const s of this.towerSprites.values())s.destroy();
-  this.enemySprites.clear();this.towerSprites.clear();this.fx=[];for(const l of this.labels)l.destroy();this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;
+  this.enemySprites.clear();this.towerSprites.clear();this.fx=[];for(const l of this.labels){this.tweens.killTweensOf(l);l.destroy();}this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;
  }
  update(_,delta){
   if(!model||menu)return;
