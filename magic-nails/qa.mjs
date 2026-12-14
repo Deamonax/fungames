@@ -44,6 +44,28 @@ async function run(engine,name,options){
  await page.locator("#saveDesign").click();await page.locator("#modalInput").fill("Test manicure");await page.locator("#okModal").click();
  await page.reload();assert.equal(await page.evaluate(()=>MagicNails.state.gallery.length),1);assert.equal(await page.evaluate(()=>MagicNails.state.nails[9].base),"p0");
  await page.locator('[data-tab="gallery"]').click();await page.locator('[data-open="0"]').click();assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].stickers.length),1);
+ // Verify old collection data, finite bottles, empty-bottle blocking, and math replenishment.
+ assert.equal(await page.evaluate(()=>MagicNails.stock("p7")),7);
+ assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),10);
+ await page.locator('[data-nail="0"]').click();await page.locator('[data-tool="fill"]').click();await page.locator('[data-polish="p1"]').click();
+ const geometry=await page.evaluate(()=>{let n=MagicNails.state.nails[0];return {shape:n.shape,finish:n.finish,stickers:JSON.stringify(n.stickers)}});
+ await tap(335,170);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].base),"p1");
+ assert.deepEqual(await page.evaluate(()=>{let n=MagicNails.state.nails[0];return {shape:n.shape,finish:n.finish,stickers:JSON.stringify(n.stickers)}}),geometry);
+ await page.locator('[data-tool="paint"]').click();await page.locator('[data-polish="p0"]').click();
+ await page.evaluate(()=>{MagicNails.state.polishStock.p0=1});
+ let old=await page.evaluate(()=>MagicNails.state.nails[0].strokes.length);await tap(330,185);
+ assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),0);
+ assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].strokes.length),old+1);
+ await tap(330,185);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].strokes.length),old+1);
+ await page.screenshot({path:out+name+"-empty-bottle.png",fullPage:true});
+ await page.locator("#refillMath").click();await page.locator('[data-topic="table"]').click();
+ const rq=await page.evaluate(()=>MagicNails.session.q);const balance=await page.evaluate(()=>MagicNails.state.coins);
+ await page.locator("#answer").fill(String(rq.answer+1));await page.locator("#answerForm button").click();
+ assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),0);
+ await page.locator("#answer").fill(String(rq.answer));await page.locator("#answerForm button").click();
+ assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),2);assert.equal(await page.evaluate(()=>MagicNails.state.coins),balance+10);
+ await page.reload();assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),2);
+ await page.locator('[data-tab="studio"]').click();await page.waitForFunction(()=>MagicNails.photoReady);await page.screenshot({path:out+name+"-v3.png",fullPage:true});
  await page.locator('[data-tab="math"]').click();await page.locator('[data-topic="fraction"]').click();await page.screenshot({path:out+name+"-math.png",fullPage:true});assert.deepEqual(errors,[]);
  console.log("MAGIC_NAILS_QA_OK",name,JSON.stringify(results));
  }finally{await browser.close()}
