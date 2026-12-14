@@ -1,0 +1,23 @@
+name: Magic Nails standalone package
+on:
+  push:
+    paths:
+      - 'magic-nails/**'
+      - '.github/workflows/magic-nails-package.yml'
+  workflow_dispatch:
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate JavaScript syntax
+        run: |
+          node -e "const fs=require('fs');const s=fs.readFileSync('magic-nails/index.html','utf8');fs.writeFileSync('/tmp/magic-nails.js',s.match(/<script>([\\s\\S]*?)<\\/script>/)[1]);"
+          node --check /tmp/magic-nails.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magic-nails-standalone
+          path: magic-nails/index.html
