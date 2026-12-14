@@ -66,6 +66,27 @@ async function run(engine,name,options){
  assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),2);assert.equal(await page.evaluate(()=>MagicNails.state.coins),balance+10);
  await page.reload();assert.equal(await page.evaluate(()=>MagicNails.stock("p0")),2);
  await page.locator('[data-tab="studio"]').click();await page.waitForFunction(()=>MagicNails.photoReady);await page.screenshot({path:out+name+"-v3.png",fullPage:true});
+ // New hand models really have distinct geometries, rather than a tint of one image.
+ await page.locator('[data-tool="style"]').click();
+ const geometrySet=await page.evaluate(()=>MagicNails.MODELS.map(m=>JSON.stringify(m.fingers)));
+ assert.equal(new Set(geometrySet).size,3);
+ await page.locator('[data-model="1"]').click();assert.equal(await page.evaluate(()=>MagicNails.state.handModel),1);
+ await page.locator('[data-model="2"]').click();assert.equal(await page.evaluate(()=>MagicNails.state.handModel),2);
+ await page.screenshot({path:out+name+"-models.png",fullPage:true});
+ // Existing companion purchase is restored and visible after reloading.
+ await page.evaluate(()=>{let s=MagicNails.state;s.furniture.push("cat");s.pet="Pip";localStorage.setItem("magic-nails-v1",JSON.stringify(s))});
+ await page.reload();await page.locator("#petFriend").click();assert.match(await page.locator("#petMood").innerText(),/Prrr/);
+ await page.screenshot({path:out+name+"-salon-pip.png",fullPage:true});
+ // The test code awards coins exclusively in the test profile.
+ const normal=await page.evaluate(()=>MagicNails.state.coins);
+ assert.equal(await page.locator("#testModeButton").count(),0);
+ await page.goto(url+"/?test=1");await page.waitForFunction(()=>window.MagicNails?.testMode);
+ await page.locator("#testModeButton").click();await page.locator("#modalInput").fill("WRONG");await page.locator("#okModal").click();
+ assert.equal(await page.evaluate(()=>MagicNails.state.coins),normal);
+ await page.locator("#testModeButton").click();await page.locator("#modalInput").fill("MAGIC5000");await page.locator("#okModal").click();
+ assert.equal(await page.evaluate(()=>MagicNails.state.coins),normal+5000);
+ await page.reload();assert.equal(await page.evaluate(()=>MagicNails.state.coins),normal+5000);
+ await page.goto(url);await page.waitForFunction(()=>window.MagicNails&&!MagicNails.testMode);assert.equal(await page.evaluate(()=>MagicNails.state.coins),normal);
  await page.locator('[data-tab="math"]').click();await page.locator('[data-topic="fraction"]').click();await page.screenshot({path:out+name+"-math.png",fullPage:true});assert.deepEqual(errors,[]);
  console.log("MAGIC_NAILS_QA_OK",name,JSON.stringify(results));
  }finally{await browser.close()}
