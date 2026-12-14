@@ -95,7 +95,7 @@ function refresh(force=false){
  }
 }
 class Wardens extends Phaser.Scene{
- constructor(){super("wardens");this.enemySprites=new Map();this.towerSprites=new Map();this.fx=[];this.labels=[];this.acc=0;this.ui=0;this.visualClock=0;}
+ constructor(){super("wardens");this.enemySprites=new Map();this.towerSprites=new Map();this.fx=[];this.labels=[];this.recoil=new Map();this.acc=0;this.ui=0;this.visualClock=0;}
  preload(){
   this.load.svg("land","assets/map.svg",{width:1200,height:680});this.load.svg("pad","assets/pad.svg",{width:112,height:60});this.load.svg("hero","assets/hero.svg",{width:120,height:130});
   for(let k=0;k<TOWERS.length;k++)for(let l=1;l<=3;l++)for(const sp of l===3?[0,1]:[-1])this.load.svg("tower-"+k+"-"+l+"-"+sp,asset(k,l,sp),{width:140,height:160});
@@ -128,7 +128,7 @@ class Wardens extends Phaser.Scene{
  }
  resetVisuals(){
   for(const s of this.enemySprites.values())s.destroy();for(const s of this.towerSprites.values())s.destroy();
-  this.enemySprites.clear();this.towerSprites.clear();this.fx=[];for(const l of this.labels){this.tweens.killTweensOf(l);l.destroy();}this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;if(this.zoomed){this.zoomed=false;this.cameras.main.setZoom(1).setScroll(0,0);if($("zoom"))$("zoom").textContent="＋";}
+  this.enemySprites.clear();this.towerSprites.clear();this.recoil.clear();this.fx=[];for(const l of this.labels){this.tweens.killTweensOf(l);l.destroy();}this.labels=[];this.fxGraphics?.clear();this.statusGraphics?.clear();this.range?.clear();this.acc=0;if(this.zoomed){this.zoomed=false;this.cameras.main.setZoom(1).setScroll(0,0);if($("zoom"))$("zoom").textContent="＋";}
  }
  update(_,delta){
   if(!model||menu)return;
@@ -152,6 +152,8 @@ class Wardens extends Phaser.Scene{
     this.towerSprites.set(i,s);
    }
    s.setTint(t.stun>0?0xaf8b9b:0xffffff);
+   const kick=this.recoil.get(i)||-100,age=this.visualClock-kick;
+   s.setAngle(age>=0&&age<.20?Math.sin(age/.20*Math.PI)*(t.kind===1?-5:t.kind===0?-2:1.8):0);
    this.padSprites[i].setAlpha(.65);
   }
   const living=new Set();
@@ -182,7 +184,7 @@ class Wardens extends Phaser.Scene{
  visualEvent(e){
   if(!this.fxGraphics)return;
   if(e.type==="chain"){this.fx.push({...e,type:"shot",kind:4,life:.17,duration:.17,travel:.17});}
-  if(e.type==="shot"){this.fx.push({...e,life:e.travel,duration:e.travel});sound(e.kind===1?"boom":e.kind===-1||e.kind===2?"magic":"shot");}
+  if(e.type==="shot"){if(Number.isInteger(e.pad))this.recoil.set(e.pad,this.visualClock);this.fx.push({...e,life:e.travel,duration:e.travel});sound(e.kind===1?"boom":e.kind===-1||e.kind===2?"magic":"shot");}
   if(e.type==="impact"){this.fx.push({...e,life:.30,duration:.30});}
   if(e.type==="reaction"){this.fx.push({type:"impact",kind:e.name==="SHATTER"?2:3,x:e.x,y:e.y,radius:55,life:.46,duration:.46});this.floatText(e.name,e.x,e.y-28,e.name==="SHATTER"?"#c9f5ff":"#ffdc9b",18);sound("magic");}
   if(e.type==="death"){this.fx.push({type:"death",x:e.x,y:e.y,kind:e.kind,life:.38,duration:.38});if(e.kind>=8||e.id%3===0)this.floatText("+"+e.gold,e.x,e.y-15,"#f7d58b",14);}
@@ -205,6 +207,9 @@ class Wardens extends Phaser.Scene{
     else{g.lineStyle(f.kind===3?6:3,c,.65).lineBetween(x,y,Phaser.Math.Linear(f.from.x,f.to.x,Math.max(0,t-.18)),Phaser.Math.Linear(f.from.y,f.to.y,Math.max(0,t-.18)));g.fillStyle(c,1).fillCircle(x,y,f.kind===3?5:4);}
    }else if(f.type==="impact"||f.type==="death"){
     const radius=f.radius||24,c=f.type==="death"?0xe6cc8b:colors[f.kind]||0xd5eab0,r=radius*(.18+.82*t);
+    if(f.kind===1&&f.type==="impact"){g.fillStyle(0x302f2a,alpha*.24).fillEllipse(f.x,f.y,r*1.9,r*1.18);g.fillStyle(0xffe6af,alpha*.7).fillCircle(f.x,f.y,r*.40);}
+    if(f.kind===2&&f.type==="impact"){for(let j=0;j<6;j++){const a=j*Math.PI/3+f.x*.01,xx=f.x+Math.cos(a)*r*.75,yy=f.y+Math.sin(a)*r*.75;g.fillStyle(0xc5f4ff,alpha*.85).fillTriangle(xx-3,yy+3,xx+4,yy+2,xx,yy-9);}}
+    if(f.kind===3&&f.type==="impact"){g.fillStyle(0xffe6a3,alpha*.55).fillCircle(f.x,f.y,r*.37);g.fillStyle(0xfa754d,alpha*.30).fillCircle(f.x,f.y,r*.78);}
     g.fillStyle(c,alpha*.19).fillCircle(f.x,f.y,r);g.lineStyle(f.kind===1?4:2,c,alpha*.85).strokeCircle(f.x,f.y,r);
     for(let i=0;i<8;i++){const a=i*Math.PI/4+f.x*.01;const d=r*(.45+.32*(i%3));g.fillStyle(c,alpha).fillCircle(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d-10*t,Math.max(1,3*alpha));}
    }else if(f.type==="bolt"){

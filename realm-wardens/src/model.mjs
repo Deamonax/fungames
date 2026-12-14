@@ -81,7 +81,7 @@ export function wavePlan(n){
  }
  return out;
 }
-export const upCost=(t)=>Math.round(TOWERS[t.kind].cost*(t.level===1?.92:1.6));
+export const upCost=(t)=>Math.round(TOWERS[t.kind].cost*(t.level===1?1.12:2.05));
 export function towerStats(t,relics){
  const d=TOWERS[t.kind],factor=[1,1.65,2.4][t.level-1];
  let range=d.range+8*(t.level-1),damage=d.damage*factor,rate=d.rate/(1+.08*(t.level-1));
@@ -117,7 +117,7 @@ export class GameModel{
   this.wave++;this.queue=wavePlan(this.wave);this.spawnTimer=.22;this.state="wave";this.event("wave",{wave:this.wave});return true;
  }
  spawn(kind,route,d=0){
-  const f=FOES[kind],late=Math.max(0,this.wave-8),scale=(1+.075*(this.wave-1)+.0042*(this.wave-1)**2)*[.85,1.08,1.38][this.mode]*(1+late*[.003,.014,.026][this.mode])*(kind===9?[.85,.85,1][this.mode]:1);
+  const f=FOES[kind],late=Math.max(0,this.wave-8),scale=(1+.075*(this.wave-1)+.0042*(this.wave-1)**2)*[.85,1.20,1.65][this.mode]*(1+late*[.003,.048,.072][this.mode])*(kind===9?[.85,.85,1][this.mode]:1);
   const e={id:this.nextId++,kind,route,d,hp:f.hp*scale,maxHp:f.hp*scale,alive:true,chill:0,burn:0,weaken:0,reactCd:0,shield:kind===5?1:0,phase:0,ability:kind>=8?4.5:2,angle:0,...posAt(route,d)};
   this.enemies.push(e);this.event("spawn",{id:e.id,kind});return e;
  }
@@ -133,7 +133,7 @@ export class GameModel{
   const from={x:p.x,y:p.y-(kind===-1?28:34+5*(t.level-1))},to={x:e.x,y:e.y-14};
   const travel=kind===1?.24:kind===0?.12:.09;
   this.projectiles.push({kind,t:{...t},target:e.id,damage,x:e.x,y:e.y,delay:travel});
-  this.event("shot",{kind,from,to,travel});
+  this.event("shot",{kind,from,to,travel,pad:t.pad});
  }
  react(name,e,amount){
   if(!e.alive)return;
@@ -151,7 +151,7 @@ export class GameModel{
   e.hp-=hit;
   if(e.hp<=0){
    e.alive=false;this.kills++;
-   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1)*(1-Math.min(.25,Math.max(0,this.wave-8)*.012)));
+   const gain=Math.round(FOES[e.kind].gold*(this.relics.includes(6)?1.15:1)*(1-Math.min(.44,Math.max(0,this.wave-4)*.027)));
    this.gold+=gain;this.charge=Math.min(100,this.charge+(FOES[e.kind].boss?20:1.65)*(this.relics.includes(4)?1.25:1));
    this.event("death",{id:e.id,kind:e.kind,x:e.x,y:e.y,gold:gain});
    if(e.kind===9)this.event("bossDown",{x:e.x,y:e.y});
@@ -245,7 +245,7 @@ export class GameModel{
    if(!e.alive)continue;
    if(e.kind===4){e.ability-=dt;if(e.ability<=0){e.ability=1.5;for(const v of this.enemies)if(v.alive&&v!==e&&dist(v,e)<95)v.hp=Math.min(v.maxHp,v.hp+v.maxHp*.055);}}
    if(FOES[e.kind].boss)this.boss(e,dt);
-   let speed=FOES[e.kind].speed*(1+Math.max(0,this.wave-4)*[.003,.009,.017][this.mode])*(e.chill>0?(this.relics.includes(2)?.37:.53):1)*(e.phase>0&&e.kind===8?1.18:1);
+   let speed=FOES[e.kind].speed*([0,2,4,6].includes(e.kind)&&this.wave%5===0?1.15:1)*(1+Math.max(0,this.wave-4)*[.003,.014,.028][this.mode])*(e.chill>0?(this.relics.includes(2)?.37:.53):1)*(e.phase>0&&e.kind===8?1.18:1);
    e.d+=speed*dt;
    Object.assign(e,posAt(e.route,e.d));
    if(e.d>=ROUTES[e.route].at(-1).d){e.alive=false;this.lives=Math.max(0,this.lives-FOES[e.kind].leak);this.event("leak",{x:e.x,y:e.y,kind:e.kind});}
@@ -271,7 +271,7 @@ export class GameModel{
   if(this.queue.length===0&&this.enemies.length===0){
    this.projectiles=[];this.hazards=[];
    if(this.wave===MAX_WAVE){this.state="won";this.event("end",{won:true});return;}
-   this.gold+=45+this.wave*4;this.charge=Math.min(100,this.charge+12);
+   this.gold+=32+this.wave*3;this.charge=Math.min(100,this.charge+12);
    if(this.wave%4===0){this.state="relic";let pool=RELICS.map((_,i)=>i).filter(i=>i===7||!this.relics.includes(i));
     for(let i=pool.length-1;i>0;i--){let j=Math.floor(this.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}this.offers=pool.slice(0,3);
    }else this.state="ready";

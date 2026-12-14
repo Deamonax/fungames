@@ -21,3 +21,6 @@ The current scope is one complete chapter, not an entire commercial campaign.
 
 ## Classic campaign update
 36 pre-approved construction sites, winding roads with a second branch, 24 waves, six towers, 12 specializations, more tactical pressure, and longer encounters. The Storm and Arcane towers offer chain attacks and armor/shield breaking. The map and tower art are original SVG illustrations. Optional zoom and drag controls help smaller screens. Old checkpoint saves are deliberately kept separate because their tower indices refer to the former map.
+
+## Classic balance polish
+Increased upgrade investment and late-game pressure, adjusted wave income, strengthened higher difficulties, and added weapon-specific impact effects and tower recoil. Local deterministic simulations won Veteran with active spells, and lost the final encounter in Nightmare and one passive Veteran run. These outcomes do not replace human playtesting.

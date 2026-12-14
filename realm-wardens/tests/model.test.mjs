@@ -19,6 +19,14 @@ test("elemental reactions",()=>{
  let v=g.spawn(2,0,500);v.chill=2;g.impact({kind:3,t:{spec:-1},target:v.id,damage:10,x:v.x,y:v.y});
  assert.ok(events.some(e=>e.name==="STEAM"));assert.ok(v.weaken>0);assert.equal(g.reactions,3);
 });
+test("Storm chains to distinct enemies and Arcane breaks shields",()=>{
+ const events=[],g=new GameModel(42,1,e=>events.push(e));g.wave=7;g.gold=1000;
+ assert.ok(g.build(0,4));assert.ok(g.build(1,5));assert.ok(g.upgrade(0));assert.ok(g.upgrade(0,0));
+ const a=g.spawn(2,0,500),b=g.spawn(2,0,520),c=g.spawn(2,0,540);a.chill=1;
+ const bh=b.hp,ch=c.hp;g.impact({kind:4,t:{spec:0},target:a.id,damage:25,x:a.x,y:a.y});
+ assert.ok(b.hp<bh&&c.hp<ch);assert.ok(events.some(e=>e.name==="FROST STORM"));assert.ok(events.some(e=>e.type==="chain"));
+ const shield=g.spawn(5,0,570);g.impact({kind:5,t:{spec:0},target:shield.id,damage:30,x:shield.x,y:shield.y});assert.equal(shield.shield,0);assert.ok(shield.weaken>0);
+});
 test("boss telegraph, interrupt, shield phases and gate loss",()=>{
  const g=new GameModel(9);g.wave=24;g.state="wave";g.gold=500;g.build(1,0);
  let e=g.spawn(9,0,460);e.x=PADS[1].x;e.y=PADS[1].y;e.ability=0;
