@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172f30">
+<title>Realm Wardens · The Emerald Pass</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+ <div id="board" aria-label="Realm Wardens battlefield"></div>
+ <header id="hud" hidden>
+  <div class="brand"><span class="crest">✦</span><div><b>REALM WARDENS</b><small>THE EMERALD PASS</small></div></div>
+  <div class="stat"><span class="stat-icon gold">◆</span><div><small>GOLD</small><strong id="gold">300</strong></div></div>
+  <div class="stat"><span class="stat-icon heart">♥</span><div><small>GATE</small><strong id="lives">20</strong></div></div>
+  <div class="stat wave-stat"><div><small>WAVE</small><strong id="wave">0 / 12</strong></div><div class="progress"><i id="progress"></i></div></div>
+  <div class="header-actions"><button id="speed" title="Game speed">1×</button><button id="pause" aria-label="Pause">Ⅱ</button><button id="sound" aria-label="Toggle sound">♫</button></div>
+ </header>
+ <div id="boss" hidden><div><span id="boss-name"></span><span id="boss-phase"></span></div><div class="boss-track"><i id="boss-hp"></i></div></div>
+ <div id="toast" aria-live="polite"></div>
+ <footer id="dock" hidden>
+  <section id="selection" aria-label="Tower controls">
+   <div id="selection-title"></div><div id="choices"></div>
+  </section>
+  <div class="action-area">
+   <div class="spells"><button id="move" class="ability"><span>✦</span><small>Mage</small></button><button id="lightning" class="ability"><span>ϟ</span><small>Strike</small></button><button id="storm" class="ability"><span>✺</span><small>Storm</small><i id="charge"></i></button></div>
+   <button id="start-wave" class="primary wave-button"><b>START WAVE</b><small id="wave-next">The first raid</small></button>
+  </div>
+ </footer>
+ <div id="modal" class="modal-layer" hidden><section id="modal-card" class="modal-card"></section></div>
+ <div id="boot" class="modal-layer"><div class="modal-card boot"><span class="crest">✦</span><h1>Realm Wardens</h1><p>Preparing the Emerald Pass…</p><div class="loading"><i></i></div><p id="boot-error"></p></div></div>
+ <div id="portrait-hint">Best in landscape <button id="dismiss-hint">✕</button></div>
+</main>
+<script src="vendor/phaser.min.js"></script>
+<script type="module" src="src/game.mjs"></script>
+</body>
+</html>

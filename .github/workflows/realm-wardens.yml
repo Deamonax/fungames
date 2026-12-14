@@ -1,0 +1,70 @@
+name: Realm Wardens build and mobile browser QA
+on:
+  push:
+    paths:
+      - 'realm-wardens/**'
+      - '.github/workflows/realm-wardens.yml'
+  workflow_dispatch:
+concurrency:
+  group: realm-wardens-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: realm-wardens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test rules and simulate complete campaigns
+        run: npm test
+      - name: Build static Phaser web game
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: realm-wardens-web
+          path: realm-wardens/dist/
+          include-hidden-files: true
+      - name: Install desktop Chromium and mobile WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Exercise real browser touch and mouse interactions
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realm-wardens-gameplay
+          path: realm-wardens/preview/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: realm-wardens/dist/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish new game
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify live website is the correct game
+        run: |
+          set -o pipefail
+          for i in $(seq 1 12); do
+            if curl -fsSL "https://deamonax.github.io/fungames/?version=realm-wardens-$GITHUB_SHA" | grep -q '<title>Realm Wardens'; then
+              echo REALM_WARDENS_LIVE
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Pages returned an unexpected homepage."
+          exit 1

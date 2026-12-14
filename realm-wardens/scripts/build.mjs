@@ -1,0 +1,12 @@
+import {mkdir,cp,writeFile,rm} from "node:fs/promises";
+import {generateAssets} from "./art.mjs";
+await rm("dist",{recursive:true,force:true});
+await mkdir("dist/assets",{recursive:true});
+await cp("index.html","dist/index.html");
+await cp("style.css","dist/style.css");
+await cp("src","dist/src",{recursive:true});
+await mkdir("dist/vendor",{recursive:true});
+await cp("node_modules/phaser/dist/phaser.min.js","dist/vendor/phaser.min.js");
+for(const [name,svg] of Object.entries(generateAssets()))await writeFile("dist/assets/"+name,svg);
+await writeFile("dist/.nojekyll","");
+console.log("Built Realm Wardens, self-contained static web app.");

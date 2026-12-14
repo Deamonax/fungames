@@ -1,0 +1,20 @@
+# Realm Wardens — The Emerald Pass
+
+A new mobile-first 2.5D tower-defense game built with Phaser 3.90.0. Independent of Eternal Siege and Operation Overrun. The source of both previous projects is preserved.
+
+## Play
+The deployment at https://deamonax.github.io/fungames/ is intended to publish this game. Landscape is recommended; the portrait layout also exposes controls. Choose difficulty, select a stone foundation and build. Tap a tower to upgrade, specialize, sell or change targeting. Move your Storm Mage by tapping Mage and then a destination. Strike targets a circle; Storm activates when fully charged. Pause and speed controls are available.
+
+## Implemented
+One handcrafted map with two routes, 12 waves, four towers and eight specialization branches, eight regular enemy families, two bosses, three elemental reactions, three difficulties, hero targeting and spells, random relics and wave-boundary local saves. Final-boss escape ends the battle. Art uses original layered vector illustrations rendered as Phaser sprites (not generated photographs or 3D models). The visual assets are generated at build time from editable SVG construction code.
+
+## Build and tests
+npm install
+npm test
+npm run build
+npx playwright install --with-deps chromium webkit
+npm run test:browser
+
+Host the contents of dist/ on any static host. Phaser is vendored into the build; the game requires no CDN, backend or native executable. Checkpoints replay the last started wave from the beginning. Browser QA uses actual clicks and mobile-sized WebKit, not physical iPhone hardware. Simulation outcomes are balance observations, not proof of enjoyment.
+
+The current scope is one complete chapter, not an entire commercial campaign.
