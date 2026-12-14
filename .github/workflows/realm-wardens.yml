@@ -1,8 +1,9 @@
-name: Realm Wardens build and mobile browser QA
+name: Fun Games build and mobile browser QA
 on:
   push:
     paths:
       - 'realm-wardens/**'
+      - 'magic-nails/**'
       - '.github/workflows/realm-wardens.yml'
   workflow_dispatch:
 concurrency:
@@ -40,6 +41,21 @@ jobs:
         with:
           name: realm-wardens-gameplay
           path: realm-wardens/preview/
+      - name: Test Magic Nails desktop and mobile
+        run: node ../magic-nails/qa.mjs
+      - name: Include Magic Nails without replacing Realm Wardens
+        run: |
+          mkdir -p dist/magic-nails
+          cp ../magic-nails/index.html dist/magic-nails/index.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: magic-nails-gameplay
+          path: magic-nails/preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magic-nails-web
+          path: realm-wardens/dist/magic-nails/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: realm-wardens/dist/
@@ -61,7 +77,8 @@ jobs:
           set -o pipefail
           for i in $(seq 1 12); do
             if curl -fsSL "https://deamonax.github.io/fungames/?version=realm-wardens-$GITHUB_SHA" | grep -q '<title>Realm Wardens'; then
-              echo REALM_WARDENS_LIVE
+              curl -fsSL "https://deamonax.github.io/fungames/magic-nails/?v=$GITHUB_SHA" | grep -q '<title>Magic Nails' || continue
+              echo MAGIC_NAILS_AND_REALM_WARDENS_LIVE
               exit 0
             fi
             sleep 5
