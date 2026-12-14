@@ -30,7 +30,7 @@ async function run(engine,name,options){
  await page.locator('[data-tab="shop"]').click();await page.locator('[data-buy="p7"]').click();assert.ok(await page.evaluate(()=>MagicNails.state.owned.includes("p7")));
  await page.locator('[data-tab="studio"]').click();await page.locator('[data-tool="fill"]').click();await page.locator('[data-polish="p7"]').click();
  const can=page.locator("#canvas");
- async function tap(x,y){const b=await can.boundingBox(),px=b.x+x/700*b.width,py=b.y+y/490*b.height;if(options.hasTouch)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py);}
+ async function tap(x,y){await can.scrollIntoViewIfNeeded();const b=await can.boundingBox(),px=b.x+x/700*b.width,py=b.y+y/490*b.height;if(options.hasTouch)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py);}
  await tap(335,170);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].base),"p7");
  await page.locator('[data-tool="paint"]').click();await page.locator('[data-polish="p0"]').click();await tap(330,185);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].strokes.length),1);
  await page.locator('[data-tool="decor"]').click();await page.locator('[data-decor="d2"]').click();await tap(330,210);
