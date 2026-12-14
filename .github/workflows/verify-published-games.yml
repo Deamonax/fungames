@@ -1,0 +1,20 @@
+name: Verify published games
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-published-games.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch and verify both published games
+        run: |
+          curl -fLsS 'https://deamonax.github.io/fungames/?check=magic-nails' -o /tmp/realm.html
+          curl -fLsS 'https://deamonax.github.io/fungames/magic-nails/?check=1' -o /tmp/nails.html
+          grep -o '<title>[^<]*</title>' /tmp/realm.html
+          grep -o '<title>[^<]*</title>' /tmp/nails.html
+          grep -q '<title>Realm Wardens' /tmp/realm.html
+          grep -q '<title>Magic Nails' /tmp/nails.html
+          grep -q 'window.MagicNails=' /tmp/nails.html
+          echo BOTH_GAMES_LIVE
