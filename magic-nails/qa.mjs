@@ -31,13 +31,16 @@ async function run(engine,name,options){
  await page.locator('[data-tab="studio"]').click();await page.locator('[data-tool="fill"]').click();await page.locator('[data-polish="p7"]').click();
  const can=page.locator("#canvas");
  async function tap(x,y){await can.scrollIntoViewIfNeeded();const b=await can.boundingBox(),px=b.x+x/700*b.width,py=b.y+y/490*b.height;if(options.hasTouch)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py);}
+ await page.waitForFunction(()=>MagicNails.photoReady);await page.screenshot({path:out+name+"-hand.png",fullPage:true});
+ await tap(223,230);assert.equal(await page.evaluate(()=>MagicNails.view),"detail");
  await tap(335,170);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].base),"p7");
  await page.locator('[data-tool="paint"]').click();await page.locator('[data-polish="p0"]').click();await tap(330,185);assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].strokes.length),1);
  await page.locator('[data-tool="decor"]').click();await page.locator('[data-decor="d2"]').click();await tap(330,210);
  assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].stickers.length),1);
  await page.locator("#undo").click();assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].stickers.length),0);await page.locator("#redo").click();assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].stickers.length),1);
  await page.locator('[data-nail="9"]').click();await page.locator('[data-tool="fill"]').click();await tap(335,175);assert.equal(await page.evaluate(()=>MagicNails.state.nails[9].base),"p0");
- await page.locator('[data-nail="0"]').click();await page.locator('[data-tool="decor"]').click();await page.screenshot({path:out+name+"-studio.png",fullPage:true});
+ await page.locator('[data-nail="0"]').click();await page.locator('[data-tool="decor"]').click();await page.waitForFunction(()=>MagicNails.photoReady);await page.screenshot({path:out+name+"-studio.png",fullPage:true});
+ await page.locator("#view").click();await page.screenshot({path:out+name+"-painted-hand.png",fullPage:true});
  await page.locator("#saveDesign").click();await page.locator("#modalInput").fill("Test manicure");await page.locator("#okModal").click();
  await page.reload();assert.equal(await page.evaluate(()=>MagicNails.state.gallery.length),1);assert.equal(await page.evaluate(()=>MagicNails.state.nails[9].base),"p0");
  await page.locator('[data-tab="gallery"]').click();await page.locator('[data-open="0"]').click();assert.equal(await page.evaluate(()=>MagicNails.state.nails[0].stickers.length),1);
